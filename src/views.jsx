@@ -1,0 +1,273 @@
+import { Icon } from './icons.jsx';
+import {
+  assignmentState, day, gradedAssignments, isTeacher, isUpcoming, platformName, shortDay,
+  sortAssignments, time,
+} from './classroom.js';
+
+import { Overview, LearningProgress, SectionHeader } from './overview.jsx';
+import { Settings } from './settings.jsx';
+import { CourseCalendar } from './course-calendar.jsx';
+export { Sidebar, Topbar, MobileNav } from './shell.jsx';
+
+const stateInfo = {
+  open: ['К выполнению', 'warm'],
+  submitted: ['На проверке', 'blue'],
+  graded: ['Проверено', 'green'],
+  overdue: ['Просрочено', 'red'],
+};
+
+const assignmentFilters = [
+  ['all', 'Все'], ['open', 'К выполнению'], ['submitted', 'На проверке'], ['graded', 'Проверено'],
+];
+const lessonFilters = [['upcoming', 'Предстоящие'], ['past', 'Прошедшие']];
+const reviewFilters = [['pending', 'На проверке'], ['graded', 'Проверено']];
+
+export function Button({ children, symbol, kind = 'secondary', className = '', ...props }) {
+  return (
+    <button type="button" className={`button ${kind} ${className}`.trim()} {...props}>
+      {symbol && <Icon name={symbol} size={17} />}{children}
+    </button>
+  );
+}
+
+export function Tile({ symbol, tone }) {
+  return <span className={`tile ${tone}`}><Icon name={symbol} size={20} /></span>;
+}
+
+export function Empty({ title, children }) {
+  return (
+    <div className="empty-card">
+      <span className="tile neutral"><Icon name="folder" size={22} /></span>
+      <h3>{title}</h3>
+      <p>{children}</p>
+    </div>
+  );
+}
+
+export function Status({ assignment }) {
+  const [label, color] = stateInfo[assignmentState(assignment)];
+  return <span className={`status ${color}`}><span />{label}</span>;
+}
+
+export function PlatformBadge({ platform }) {
+  return <span className={`platform ${platform}`}><Icon name="video" size={14} />{platformName(platform)}</span>;
+}
+
+export function LessonDate({ lesson }) {
+  return (
+    <>
+      <span><Icon name="calendar" size={17} />{day(lesson.startsAt)}</span>
+      <span><Icon name="clock" size={17} />{time(lesson.startsAt)} · {lesson.duration} мин</span>
+    </>
+  );
+}
+
+function LessonAction({ lesson, teacher, open }) {
+  if (teacher) {
+    return <Button symbol="edit" onClick={(event) => open('lesson-form', lesson.id, event)}>Редактировать</Button>;
+  }
+  if (!lesson.url) {
+    return <Button symbol="arrow" onClick={(event) => open('lesson', lesson.id, event)}>Подробнее</Button>;
+  }
+  return (
+    <a className="button secondary" href={lesson.url} target="_blank" rel="noopener noreferrer">
+      <Icon name="external" size={17} /> Подключиться
+    </a>
+  );
+}
+
+function Heading({ title, subtitle, trailing }) {
+  return <div className="page-heading"><div><h1 className="page-title">{title}</h1><p className="page-subtitle">{subtitle}</p></div>{trailing}</div>;
+}
+
+function AssignmentRow({ item, teacher, open }) {
+  const tones = { open: 'rose', overdue: 'rose', submitted: 'blue', graded: 'green' };
+  return (
+    <li>
+      <button className="row assignment-row" type="button" onClick={(event) => open('assignment', item.id, event)}>
+        <Tile symbol="assignment" tone={teacher ? 'neutral' : tones[assignmentState(item)]} />
+        <span className="row-copy"><strong>{item.title}</strong><small>{item.module} · до {shortDay(item.dueAt)}</small></span>
+        {teacher ? <span className="row-date">{item.maxScore} баллов</span> : item.submission?.score != null
+          ? <span className="status green">{item.submission.score} / {item.maxScore}</span> : <Status assignment={item} />}
+        <span className="row-chevron"><Icon name="chevron" size={16} /></span>
+      </button>
+    </li>
+  );
+}
+
+function AssignmentList({ items, teacher, open }) {
+  return (
+    <ul className="rows">
+      {items.map((item) => <AssignmentRow key={item.id} item={item} teacher={teacher} open={open} />)}
+    </ul>
+  );
+}
+
+function bytes(size) {
+  return size < 1024 * 1024
+    ? Math.max(1, Math.round(size / 1024)) + ' КБ'
+    : (size / (1024 * 1024)).toFixed(1).replace('.', ',') + ' МБ';
+}
+
+function MaterialCard({ item }) {
+  return (
+    <article className="panel material-card">
+      <div className="material-top">
+        <Tile symbol={item.id % 2 ? 'file' : 'book'} tone={item.id % 2 ? 'rose' : 'blue'} />
+        <div>
+          <h3>{item.title}</h3>
+          <p className="file-meta">{item.fileName.split('.').at(-1).toUpperCase()} <span>·</span> {bytes(item.bytes)}</p>
+        </div>
+        <a className="icon-button download-button" href={`/api/materials/${item.id}/file`} download
+          aria-label={`Скачать ${item.title}`} title="Скачать материал">
+          <Icon name="download" size={19} />
+        </a>
+      </div>
+      {item.description && <p className="material-description">{item.description}</p>}
+    </article>
+  );
+}
+
+export function GradePoints({ score, maxScore }) {
+  return <span className="grade-points"><b>{score}</b><small>/ {maxScore}</small></span>;
+}
+
+function FilterTabs({ tabs, selected, onChange }) {
+  return (
+    <div className="filter-tabs" role="group" aria-label="Фильтр">
+      {tabs.map(([id, label]) => (
+        <button type="button" key={id} className={`filter-tab${id === selected ? ' active' : ''}`}
+          aria-pressed={id === selected} onClick={() => onChange(id)}>{label}</button>
+      ))}
+    </div>
+  );
+}
+
+function AssignmentsPage({ data, filter, onFilter, open }) {
+  const teacher = isTeacher(data);
+  const items = teacher ? data.assignments : sortAssignments(data.assignments).filter((item) => {
+    const state = assignmentState(item);
+    return filter === 'all' || state === filter || (filter === 'open' && state === 'overdue');
+  });
+  return (
+    <>
+      <Heading title="Домашние задания"
+        subtitle={teacher ? 'Публикуйте задания для курса HSK 1.' : 'Отправляйте работы и следите за их проверкой.'}
+        trailing={teacher && <Button symbol="plus" kind="primary" onClick={(event) => open('assignment-form', null, event)}>Создать задание</Button>} />
+      <section className="panel page-panel">
+        <SectionHeader title="Задания курса" icon="assignment" />
+        {!teacher && <FilterTabs tabs={assignmentFilters} selected={filter} onChange={onFilter} />}
+        {items.length ? <AssignmentList items={items} teacher={teacher} open={open} />
+          : <Empty title="Заданий пока нет">В этом разделе появятся задания с выбранным статусом.</Empty>}
+      </section>
+    </>
+  );
+}
+
+function MaterialsPage({ data, open }) {
+  return (
+    <>
+      <Heading title="Материалы курса" subtitle="Скачивайте конспекты и упражнения по китайскому языку."
+        trailing={isTeacher(data) && <Button symbol="plus" kind="primary" onClick={(event) => open('material-form', null, event)}>Добавить материал</Button>} />
+      {data.materials.length ? (
+        <div className="material-grid full-material-grid">{data.materials.map((item) => <MaterialCard key={item.id} item={item} />)}</div>
+      ) : <Empty title="Материалов пока нет">Преподаватель сможет загрузить файлы для курса.</Empty>}
+    </>
+  );
+}
+
+function LessonsPage({ data, filter, onFilter, open }) {
+  const teacher = isTeacher(data);
+  const items = data.lessons.filter((item) => isUpcoming(item) === (filter === 'upcoming'));
+  if (filter === 'past') items.reverse();
+  return (
+    <>
+      <Heading title="Онлайн-уроки" subtitle="Занятия и сроки сдачи по времени Астаны."
+        trailing={teacher && <Button symbol="plus" kind="primary" onClick={(event) => open('lesson-form', null, event)}>Назначить урок</Button>} />
+      <CourseCalendar data={data} open={open} />
+      <SectionHeader title="Занятия курса" icon="video" />
+      <FilterTabs tabs={lessonFilters} selected={filter} onChange={onFilter} />
+      {items.length ? (
+        <div className="lesson-grid">
+          {items.map((lesson) => (
+            <article className="panel lesson-tile" key={lesson.id}>
+              <div className="card-heading"><Tile symbol="video" tone="rose" /><PlatformBadge platform={lesson.platform} /></div>
+              <h2>{lesson.title}</h2><p>{lesson.description}</p>
+              <div className="lesson-meta"><LessonDate lesson={lesson} /></div>
+              <div className="lesson-bottom">
+                <LessonAction lesson={lesson} teacher={teacher} open={open} />
+                {!lesson.url && <small>Ссылка появится после публикации</small>}
+              </div>
+            </article>
+          ))}
+        </div>
+      ) : <Empty title="Уроков пока нет">{filter === 'past' ? 'Здесь появятся прошедшие встречи.' : 'Запланированные встречи появятся в расписании.'}</Empty>}
+    </>
+  );
+}
+
+function GradesPage({ assignments, open }) {
+  const graded = gradedAssignments(assignments);
+  return (
+    <>
+      <Heading title="Мои оценки" subtitle="Баллы за домашние задания и комментарии преподавателя." />
+      {graded.length ? (
+        <ul className="panel rows page-list">
+          {graded.map((item) => (
+            <li key={item.id}>
+              <button type="button" className="row grade-list-row" onClick={(event) => open('assignment', item.id, event)}>
+                <Tile symbol="grade" tone="green" />
+                <span className="row-copy"><strong>{item.title}</strong><small>{day(item.submission.gradedAt)}</small></span>
+                <GradePoints score={item.submission.score} maxScore={item.maxScore} /><Icon name="chevron" size={17} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : <Empty title="Оценок пока нет">Оценки и комментарии появятся после проверки заданий.</Empty>}
+    </>
+  );
+}
+
+function ReviewsPage({ data, filter, onFilter, open }) {
+  const items = data.submissions.filter((item) => (item.score == null) === (filter === 'pending'));
+  return (
+    <>
+      <Heading title="Проверка работ" subtitle="Скачивайте работы учеников и публикуйте оценки." />
+      <FilterTabs tabs={reviewFilters} selected={filter} onChange={onFilter} />
+      {items.length ? (
+        <ul className="panel rows page-list">
+          {items.map((item) => {
+            const assignment = data.assignments.find((entry) => entry.id === item.assignmentId);
+            const pending = item.score == null;
+            return (
+              <li key={item.id}>
+                <button type="button" className="row grade-list-row" onClick={(event) => open('grade-form', item.id, event)}>
+                  <Tile symbol={pending ? 'review' : 'grade'} tone={pending ? 'blue' : 'green'} />
+                  <span className="row-copy"><strong>{assignment.title}</strong><small>{item.studentName} · {day(item.submittedAt)}</small></span>
+                  {pending ? <span className="status blue"><span />На проверке</span>
+                    : <GradePoints score={item.score} maxScore={assignment.maxScore} />}
+                  <Icon name="chevron" size={17} />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : <Empty title="Работ в этом разделе пока нет">Отправленные учениками работы появятся здесь.</Empty>}
+    </>
+  );
+}
+
+export function RouteView({ data, route, filter, onFilter, open }) {
+  switch (route) {
+    case 'settings': return <Settings data={data} open={open} />;
+    case 'achievements':
+    case 'progress': return isTeacher(data) ? <Overview data={data} open={open} /> : <LearningProgress data={data} route={route} open={open} />;
+    case 'assignments': return <AssignmentsPage data={data} filter={filter} onFilter={onFilter} open={open} />;
+    case 'materials': return <MaterialsPage data={data} open={open} />;
+    case 'lessons': return <LessonsPage data={data} filter={filter} onFilter={onFilter} open={open} />;
+    case 'grades': return isTeacher(data)
+      ? <ReviewsPage data={data} filter={filter} onFilter={onFilter} open={open} />
+      : <GradesPage assignments={data.assignments} open={open} />;
+    default: return <Overview data={data} open={open} />;
+  }
+}
