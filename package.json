@@ -10,7 +10,7 @@
   "scripts": {
     "start": "go run ./server",
     "dev": "vite --host 127.0.0.1",
-    "test": "go test ./...",
+    "test": "node --test tests/*.test.js && go test ./...",
     "build": "npm run typecheck && vite build",
     "typecheck": "tsc --noEmit"
   },
