@@ -257,9 +257,9 @@ function ReviewsPage({ data, filter, onFilter, open }) {
   );
 }
 
-export function RouteView({ data, route, filter, onFilter, open }) {
+export function RouteView({ mutate, busy, data, route, filter, onFilter, open }) {
   switch (route) {
-    case 'settings': return <Settings data={data} open={open} />;
+    case 'settings': return <Settings key={data.user.id} data={data} open={open} mutate={mutate} busy={busy} />;
     case 'achievements':
     case 'progress': return isTeacher(data) ? <Overview data={data} open={open} /> : <LearningProgress data={data} route={route} open={open} />;
     case 'assignments': return <AssignmentsPage data={data} filter={filter} onFilter={onFilter} open={open} />;

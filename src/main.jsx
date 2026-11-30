@@ -246,7 +246,7 @@ function App() {
             )}
             {route === 'books' || route.startsWith('books/') || route === 'vocabulary'
               ? <ReadingArea key={data.user.id} route={route} data={data} />
-              : <RouteView data={data} route={route} filter={filters[route]} open={openDialog}
+              : <RouteView mutate={mutate} busy={busy || switching} data={data} route={route} filter={filters[route]} open={openDialog}
               onFilter={(value) => setFilters((current) => ({ ...current, [route]: value }))} />}
           </main>
           <MobileNav route={route} menuOpen={menuOpen} menuButton={menuButton} onMenu={() => setMenuOpen(true)} />

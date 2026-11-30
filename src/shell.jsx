@@ -1,3 +1,4 @@
+import { ProfileAvatar } from './profile-avatar.jsx';
 import { useTheme, setTheme } from './theme.js';
 import { isTeacher, studentNav, teacherNav } from './classroom.js';
 import { Icon } from './icons.jsx';
@@ -61,7 +62,7 @@ export function Topbar({ data, route, open }) {
           <Icon name="bell" size={20} />{hasNotice && <i className="notification-dot" />}
         </button>
         <button className="profile-trigger" type="button" aria-label="Профиль" aria-haspopup="dialog" onClick={(event) => open('account', null, event)}>
-          <span className="profile-avatar">{data.user.initials}</span>
+          <ProfileAvatar user={data.user} className="profile-avatar" />
           <span className="profile-copy"><strong>{data.user.name}</strong><small>{teacher ? 'Преподаватель' : 'Ученица'}</small></span>
           <Icon name="down" size={14} />
         </button>

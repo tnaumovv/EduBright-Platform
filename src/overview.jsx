@@ -188,7 +188,7 @@ export function Overview({ data, open }) {
   return (
     <div className="overview">
       <div className="page-heading dashboard-heading">
-        <div><h1 className="page-title">Привет, {data.user.name.split(' ')[0]}!</h1>
+        <div><h1 className="page-title">Привет, {data.user.firstName}!</h1>
           <p className="page-subtitle">Китайский язык <i className="inline-dot" /> HSK 1</p></div>
         <a className="overview-date" href="#lessons"><Icon name="calendar" size={17} />{shortDay(new Date())}</a>
       </div>

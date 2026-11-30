@@ -1,3 +1,4 @@
+import { ProfileAvatar } from './profile-avatar.jsx';
 import { useEffect, useId, useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Icon } from './icons.jsx';
@@ -366,7 +367,7 @@ function Account({ data, switchRole, switching, roleError }) {
   return (
     <>
       <div className="account-profile">
-        <span className="avatar">{data.user.initials}</span>
+        <ProfileAvatar user={data.user} className="avatar" />
         <span className="row-copy"><strong>{data.user.name}</strong><small>{teacher ? 'Преподаватель' : 'Ученик'}</small></span>
       </div>
       {!teacher && <div className="notice"><strong>Формат занятий</strong><p>{data.enrollment.mode === 'group' ? data.enrollment.groupName : 'Индивидуальные занятия'}</p></div>}
