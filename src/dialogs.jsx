@@ -270,9 +270,9 @@ function LessonDetails({ lesson, open, teacher }) {
       {lesson.assignmentId && <section className="dialog-text">
         <h3>Практика четырёх тонов</h3>
         <p>Прослушайте слоги, затем запишите своё произношение.</p>
-        <div className="tone-examples">{[['妈', 'mā'], ['麻', 'má'], ['马', 'mǎ'], ['骂', 'mà']].map(([word, pinyin]) =>
+        <div className="tone-examples">{[['妈', 'mā'], ['麻', 'má'], ['马', 'mǎ'], ['骂', 'mà']].map(([word, pinyin], index) =>
           <div key={word}><strong lang="zh">{word} · {pinyin}</strong><audio controls preload="none" aria-label={pinyin}
-            src={`/api/pronunciation?word=${word}`} /></div>)}</div>
+            src={`/assets/tones/ma${index + 1}.m4a`} /></div>)}</div>
         <Button kind="primary" onClick={event => open('assignment', lesson.assignmentId, event)}>
           {teacher ? 'Открыть работы учеников' : 'Перейти к заданию'}</Button>
       </section>}
