@@ -145,3 +145,28 @@ func TestReaderVocabularyPrivacyAndIdempotence(t *testing.T) {
 		t.Fatal("deletion crossed profiles")
 	}
 }
+
+func TestVocabularySourceTracksExactPrivateOccurrence(t *testing.T) {
+	srv := testServer(t)
+	student, teacher := signIn(t, srv, roleStudent), signIn(t, srv, roleTeacher)
+	id := readID(t, student.upload("/api/books", "课.txt", "你好。\n😀他说：“你好！”", nil, 201))
+	record := map[string]any{"word": "你好", "source": map[string]any{"bookId": id, "offset": 10}}
+	teacher.json("POST", "/api/vocabulary", record, 404)
+	saved := readJSON[vocabularyWord](t, student.json("POST", "/api/vocabulary", record, 200))
+	if saved.Source == nil || saved.Source.Sentence != "😀他说：“你好！”" || saved.Source.Title != "课" || saved.Source.Offset != 10 {
+		t.Fatalf("unexpected source: %+v", saved.Source)
+	}
+	record["source"] = map[string]any{"bookId": id, "offset": 0}
+	student.json("POST", "/api/vocabulary", record, 200)
+	list := readJSON[[]vocabularyWord](t, student.request("GET", "/api/vocabulary", "", nil, nil, 200))
+	if len(list) != 1 || list[0].Source == nil || *list[0].Source != *saved.Source {
+		t.Fatalf("lost original occurrence: %+v", list)
+	}
+	record["source"] = map[string]any{"bookId": id, "offset": 5}
+	student.json("POST", "/api/vocabulary", record, 400)
+	student.json("DELETE", "/api/vocabulary", map[string]any{"word": "你好"}, 200)
+	again := readJSON[vocabularyWord](t, student.json("POST", "/api/vocabulary", map[string]any{"word": "你好"}, 200))
+	if again.Source != nil {
+		t.Fatal("deleted word retained its source")
+	}
+}
