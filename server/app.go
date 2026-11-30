@@ -80,6 +80,7 @@ func newApp(dataPath, frontend string) (*app, error) {
 	a.route("POST /api/materials", roleTeacher, a.createMaterial)
 	a.route("GET /api/materials/{id}/file", roleAny, a.materialFile)
 	a.route("POST /api/lessons", roleTeacher, a.saveLesson)
+	a.route("PUT /api/lessons/{id}/materials", roleTeacher, a.setLessonMaterials)
 	a.route("PUT /api/lessons/{id}", roleTeacher, a.saveLesson)
 	a.route("/", roleAny, func(http.ResponseWriter, apiRequest) error {
 		return apiError{http.StatusNotFound, "Страница недоступна."}

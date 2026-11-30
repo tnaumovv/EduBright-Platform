@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"net/http"
 )
 
@@ -39,6 +40,7 @@ type material struct {
 }
 
 type lesson struct {
+	MaterialIDs  []int64 `json:"materialIds"`
 	AssignmentID *int64  `json:"assignmentId,omitempty"`
 	ID           int64   `json:"id"`
 	Title        string  `json:"title"`
@@ -111,9 +113,14 @@ func (a *app) classroom(w http.ResponseWriter, r apiRequest) error {
 		return err
 	}
 	lessons, err := queryList(ctx, tx, `
-		SELECT l.id, l.title, l.description, l.platform, l.starts_at, l.duration, l.url, t.assignment_id FROM lessons l LEFT JOIN lesson_tasks t ON t.lesson_id=l.id ORDER BY l.starts_at, l.id
+		SELECT l.id, l.title, l.description, l.platform, l.starts_at, l.duration, l.url, t.assignment_id,
+ (SELECT json_group_array(material_id) FROM lesson_materials WHERE lesson_id=l.id) FROM lessons l LEFT JOIN lesson_tasks t ON t.lesson_id=l.id ORDER BY l.starts_at, l.id
 	`, func(row *sql.Rows, l *lesson) error {
-		return row.Scan(&l.ID, &l.Title, &l.Description, &l.Platform, &l.StartsAt, &l.Duration, &l.URL, &l.AssignmentID)
+		var raw string
+		if err := row.Scan(&l.ID, &l.Title, &l.Description, &l.Platform, &l.StartsAt, &l.Duration, &l.URL, &l.AssignmentID, &raw); err != nil {
+			return err
+		}
+		return json.Unmarshal([]byte(raw), &l.MaterialIDs)
 	})
 	if err != nil {
 		return err

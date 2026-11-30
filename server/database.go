@@ -137,6 +137,9 @@ func seedDatabase(db *sql.DB) error {
  UPDATE lessons SET title='Пиньинь и четыре тона' WHERE id=1 AND title='Тоны и произношение'`); err != nil {
 		return err
 	}
+	if err := initLessonMaterials(tx); err != nil {
+		return err
+	}
 	return tx.Commit()
 }
 
