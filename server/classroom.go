@@ -116,6 +116,12 @@ func (a *app) classroom(w http.ResponseWriter, r apiRequest) error {
 	if err != nil {
 		return err
 	}
+	err = tx.QueryRowContext(ctx, `SELECT u.name,u.initials,p.first_name,p.last_name,p.avatar
+ FROM users u JOIN profiles p ON p.user_id=u.id WHERE u.id=?`, r.user.ID).
+		Scan(&r.user.Name, &r.user.Initials, &r.user.FirstName, &r.user.LastName, &r.user.Avatar)
+	if err != nil {
+		return err
+	}
 	enrolled, err := readEnrollment(ctx, tx, r.user)
 	if err != nil {
 		return err

@@ -18,6 +18,10 @@ CREATE TABLE IF NOT EXISTS users (
 	id INTEGER PRIMARY KEY, role TEXT NOT NULL UNIQUE CHECK (role IN ('student', 'teacher')),
 	name TEXT NOT NULL, initials TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS profiles (
+ user_id INTEGER PRIMARY KEY REFERENCES users(id),
+ first_name TEXT NOT NULL, last_name TEXT NOT NULL, avatar TEXT NOT NULL DEFAULT ''
+);
 CREATE TABLE IF NOT EXISTS enrollments (
  student_id INTEGER PRIMARY KEY REFERENCES users(id),
  mode TEXT NOT NULL CHECK (mode IN ('group','individual')),
@@ -110,6 +114,11 @@ func seedDatabase(db *sql.DB) error {
 		if err := insertDemoCourse(tx, relativeDate); err != nil {
 			return err
 		}
+	}
+	if _, err := tx.Exec(`INSERT OR IGNORE INTO profiles (user_id, first_name, last_name)
+ SELECT id, CASE WHEN instr(name,' ')=0 THEN name ELSE substr(name,1,instr(name,' ')-1) END,
+ CASE WHEN instr(name,' ')=0 THEN '' ELSE substr(name,instr(name,' ')+1) END FROM users`); err != nil {
+		return err
 	}
 	if _, err := tx.Exec(`INSERT OR IGNORE INTO enrollments (student_id,mode,group_name)
   SELECT id,'group','HSK 1 · Первая группа' FROM users WHERE role='student'`); err != nil {

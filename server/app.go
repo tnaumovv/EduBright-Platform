@@ -31,10 +31,13 @@ type app struct {
 }
 
 type user struct {
-	ID       int64  `json:"id"`
-	Role     string `json:"role"`
-	Name     string `json:"name"`
-	Initials string `json:"initials"`
+	ID        int64  `json:"id"`
+	Role      string `json:"role"`
+	Name      string `json:"name"`
+	FirstName string `json:"firstName,omitempty"`
+	LastName  string `json:"lastName,omitempty"`
+	Avatar    string `json:"avatar,omitempty"`
+	Initials  string `json:"initials"`
 }
 
 type apiRequest struct {
@@ -64,6 +67,7 @@ func newApp(dataPath, frontend string) (*app, error) {
 		return nil, err
 	}
 	a.route("POST /api/session", "", a.startSession)
+	a.route("PUT /api/profile", roleAny, a.updateProfile)
 	a.route("GET /api/classroom", roleAny, a.classroom)
 	a.route("POST /api/reader/segment", roleAny, a.segments)
 	a.route("GET /api/pronunciation", roleAny, a.pronounce)
