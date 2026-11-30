@@ -255,6 +255,10 @@ function paginate(text) {
   const pages = [];
   let start = 0;
   const pageSize = 650;
+  if (text.includes('\f')) {
+    const scenes = text.split('\f').filter((scene) => scene.trim());
+    return scenes.length ? scenes.flatMap(paginate) : [''];
+  }
   while (start < text.length) {
     let end = Math.min(start + pageSize, text.length);
     if (end < text.length) {
