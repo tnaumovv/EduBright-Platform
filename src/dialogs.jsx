@@ -1,3 +1,4 @@
+import { LocalAudio, VoiceRecorder, isAudioFile } from './audio-homework.jsx';
 import { ProfileAvatar } from './profile-avatar.jsx';
 import { useEffect, useId, useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
@@ -181,10 +182,11 @@ function LessonForm({ lesson, mutate, busy }) {
 }
 
 function AttachedFile({ submission }) {
-  return (
+  return (<>
+    {isAudioFile(submission.fileName) && <audio className="submission-audio" controls preload="metadata" aria-label="Прослушать работу" src={`/api/submissions/${submission.id}/file?play=1`} />}
     <a className="attached-file" href={`/api/submissions/${submission.id}/file`} download>
       <Icon name="file" size={20} /><span>{submission.fileName}</span><Icon name="download" size={18} />
-    </a>
+    </a></>
   );
 }
 
@@ -204,8 +206,9 @@ function GradeForm({ submission, assignment, mutate, busy }) {
   );
 }
 
-function AssignmentDetails({ assignment, teacher, submissions, mutate, busy, open }) {
+function AssignmentDetails({ assignment, toneLesson, teacher, submissions, mutate, busy, open }) {
   const [file, setFile] = useState(null);
+  const [recording, setRecording] = useState(false);
   const submission = assignment.submission;
   const graded = submission?.score != null;
   return (
@@ -248,10 +251,12 @@ function AssignmentDetails({ assignment, teacher, submissions, mutate, busy, ope
               {submission.feedback && <p>{submission.feedback}</p>}
             </div>
           ) : (
-            <MutationForm action={submission ? 'Заменить работу' : 'Отправить работу'} busy={busy}
+            <MutationForm action={submission ? 'Заменить работу' : 'Отправить работу'} busy={busy || recording}
               save={(form) => mutate(`/assignments/${assignment.id}/submit`, putFile(form, file),
                 submission ? 'Работа заменена.' : 'Работа отправлена на проверку.')}>
-              <FileDrop file={file} onChange={setFile} />
+              {toneLesson && <VoiceRecorder onFile={setFile} onActive={setRecording} />}
+              <fieldset disabled={recording || busy}><FileDrop file={file} onChange={setFile} /></fieldset>
+              {file && isAudioFile(file.name) && <LocalAudio file={file} />}
               <Field label="Комментарий к работе" name="comment" type="textarea" maxLength={1200}
                 defaultValue={submission?.comment ?? ''} placeholder="По желанию" />
             </MutationForm>
@@ -410,7 +415,7 @@ function dialogParts(dialog, data, actions) {
       const assignment = data.assignments.find((item) => item.id === id);
       if (!assignment) break;
       return [assignment.title, assignment.module,
-        <AssignmentDetails assignment={assignment} teacher={teacher} {...actions}
+        <AssignmentDetails toneLesson={data.lessons.some(lesson => lesson.assignmentId === id)} assignment={assignment} teacher={teacher} {...actions}
           submissions={data.submissions.filter((item) => item.assignmentId === id)} />];
     }
     case 'lesson': {

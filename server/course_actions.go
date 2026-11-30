@@ -1,10 +1,12 @@
 package main
 
 import (
+	"bytes"
 	"database/sql"
 	"errors"
 	"mime"
 	"net/http"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -130,6 +132,24 @@ func (a *app) submissionFile(w http.ResponseWriter, r apiRequest) error {
 	row := a.db.QueryRowContext(r.Context(), `
 		SELECT file_name, file FROM submissions WHERE id = ? AND (? = 'teacher' OR student_id = ?)
 	`, r.PathValue("id"), r.user.Role, r.user.ID)
+	if r.URL.Query().Get("play") == "1" {
+		var name string
+		var contents []byte
+		if err := row.Scan(&name, &contents); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return apiError{404, "Запись недоступна."}
+			}
+			return err
+		}
+		formats := map[string]string{".wav": "audio/wav", ".m4a": "audio/mp4", ".mp3": "audio/mpeg", ".ogg": "audio/ogg", ".webm": "audio/webm", ".mp4": "audio/mp4"}
+		kind, ok := formats[strings.ToLower(filepath.Ext(name))]
+		if !ok {
+			return apiError{415, "Формат записи не поддерживается."}
+		}
+		w.Header().Set("Content-Type", kind)
+		http.ServeContent(w, r.Request, name, time.Time{}, bytes.NewReader(contents))
+		return nil
+	}
 	return download(w, r, row)
 }
 
