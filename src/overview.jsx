@@ -13,9 +13,10 @@ export function SectionHeader({ title, icon, tone = 'blue', route, link }) {
   );
 }
 
-function Progress({ teacher, total, submitted, checked }) {
+function Progress({ teacher, total, submitted, checked, returned }) {
   const percent = teacher ? percentage(checked, submitted) : percentage(submitted, total);
-  const legend = [['Проверено', checked, 'key-navy'], ['На проверке', submitted - checked, 'key-blue']];
+  const legend = [['Проверено', checked, 'key-navy'], ['На проверке', submitted - checked - returned, 'key-blue']];
+  if (returned) legend.push(['На доработке', returned, 'key-rose']);
   if (!teacher) legend.push(['К выполнению', total - submitted, 'key-rose']);
   return (
     <section className="panel widget progress-widget">
@@ -122,6 +123,7 @@ export function LearningProgress({ data, route, open }) {
   const history = gradeHistory(data, false);
   const submitted = data.assignments.filter((item) => item.submission).length;
   const total = data.assignments.length;
+  const returned = data.assignments.filter(item => item.submission?.returned).length;
   const checked = history.length;
   const achievements = [
     ['Первая работа', 'Отправьте первое домашнее задание.', submitted >= 1, 'assignment', 'rose', 'assignments'],
@@ -139,7 +141,7 @@ export function LearningProgress({ data, route, open }) {
     )}</div></>;
   return <>
     <div className="page-heading"><div><h1 className="page-title">Мой прогресс</h1><p className="page-subtitle">Задания и оценки по курсу HSK 1</p></div></div>
-    <div className="grid-two"><Progress {...{ total, submitted, checked }} /><Performance history={history} open={open} /></div>
+    <div className="grid-two"><Progress {...{ total, submitted, checked, returned }} /><Performance history={history} open={open} /></div>
     <div className="grid-two mt-4"><Goals {...{ total, submitted, checked }} />
       <section className="panel widget"><SectionHeader title="Достижения" icon="grade" tone="mint" route="achievements" link="Все" />
         <p className="page-subtitle">Открыто {achievements.filter((award) => award[2]).length} из {achievements.length}</p></section></div>
@@ -151,6 +153,7 @@ export function Overview({ data, open }) {
   if (!teacher) return <StudentHome key={data.user.id} data={data} open={open} />;
   const total = data.assignments.length;
   const submitted = data.submissions.length;
+  const returned = data.submissions.filter(work => work.returned).length;
   const history = gradeHistory(data, teacher);
   const checked = history.length;
   return (
@@ -162,7 +165,7 @@ export function Overview({ data, open }) {
       </div>
       <TeacherAgenda data={data} open={open} />
       <div className="dashboard-grid">
-        <Progress {...{teacher, total, submitted, checked}} />
+        <Progress {...{teacher, total, submitted, checked, returned}} />
         <div className="dashboard-goals">
           <Goals {...{teacher, total, submitted, checked, open}} /><ReadingCard />
         </div>

@@ -22,7 +22,7 @@ const assignmentFilters = [
   ['all', 'Все'], ['open', 'К выполнению'], ['revision', 'На доработке'], ['submitted', 'На проверке'], ['graded', 'Проверено'],
 ];
 const lessonFilters = [['upcoming', 'Предстоящие'], ['past', 'Прошедшие']];
-const reviewFilters = [['pending', 'На проверке'], ['graded', 'Проверено']];
+const reviewFilters = [['pending', 'На проверке'], ['revision', 'На доработке'], ['graded', 'Проверено']];
 
 export function Button({ children, symbol, kind = 'secondary', className = '', ...props }) {
   return (
@@ -231,7 +231,7 @@ function GradesPage({ assignments, open }) {
 }
 
 function ReviewsPage({ data, filter, onFilter, open }) {
-  const items = filter === 'pending' ? waitingSubmissions(data.submissions) : data.submissions.filter(item => item.score != null);
+  const items = filter === 'pending' ? waitingSubmissions(data.submissions) : data.submissions.filter(item => filter === 'revision' ? item.returned : item.score != null);
   return (
     <>
       <Heading title="Проверка работ" subtitle="Скачивайте работы учеников и публикуйте оценки." />
@@ -246,7 +246,7 @@ function ReviewsPage({ data, filter, onFilter, open }) {
                 <button type="button" className="row grade-list-row" onClick={(event) => open('grade-form', item.id, event)}>
                   <Tile symbol={pending ? 'review' : 'grade'} tone={pending ? 'blue' : 'green'} />
                   <span className="row-copy"><strong>{assignment.title}</strong><small>{item.studentName} · {day(item.submittedAt)}</small></span>
-                  {pending ? <span className="status blue"><span />На проверке</span>
+                  {item.returned ? <span className="status warm">На доработке</span> : pending ? <span className="status blue"><span />На проверке</span>
                     : <GradePoints score={item.score} maxScore={assignment.maxScore} />}
                   <Icon name="chevron" size={17} />
                 </button>
