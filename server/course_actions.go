@@ -63,12 +63,13 @@ func (a *app) submitAssignment(w http.ResponseWriter, r apiRequest) error {
 		INSERT INTO submissions (assignment_id, student_id, file_name, file, comment, submitted_at)
 		VALUES (?, ?, ?, ?, ?, ?)
 		ON CONFLICT (assignment_id, student_id) DO UPDATE SET file_name = excluded.file_name,
-			file = excluded.file, comment = excluded.comment, submitted_at = excluded.submitted_at
-		WHERE submissions.score IS NULL
+			file = excluded.file, comment = excluded.comment, submitted_at = excluded.submitted_at, feedback=NULL, graded_at=NULL
+		WHERE submissions.score IS NULL AND (?='' OR ?=CAST(1+(SELECT count(*) FROM submission_history WHERE submission_id=submissions.id) AS TEXT))
+ AND (submissions.graded_at IS NULL OR ?=submissions.graded_at)
 		RETURNING id
-	`, assignmentID, r.user.ID, file.name, file.contents, comment, time.Now().UTC().Format(isoDate)).Scan(&id)
+	`, assignmentID, r.user.ID, file.name, file.contents, comment, time.Now().UTC().Format(isoDate), fields["version"], fields["version"], fields["returnedAt"]).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
-		return apiError{http.StatusConflict, "Работа уже оценена. Заменить файл больше нельзя."}
+		return apiError{http.StatusConflict, "Состояние работы изменилось. Обновите страницу перед отправкой."}
 	}
 	if err != nil {
 		return err
@@ -97,9 +98,7 @@ func (a *app) gradeSubmission(w http.ResponseWriter, r apiRequest) error {
 	if err != nil {
 		return err
 	}
-	if _, err := a.db.ExecContext(ctx, `
-		UPDATE submissions SET score = ?, feedback = ?, graded_at = ? WHERE id = ?
-	`, score, feedback, time.Now().UTC().Format(isoDate), r.PathValue("id")); err != nil {
+	if err := a.reviewCurrent(r, score, feedback, false); err != nil {
 		return err
 	}
 	writeJSON(w, http.StatusOK, struct {
@@ -129,9 +128,13 @@ func (a *app) createMaterial(w http.ResponseWriter, r apiRequest) error {
 }
 
 func (a *app) submissionFile(w http.ResponseWriter, r apiRequest) error {
-	row := a.db.QueryRowContext(r.Context(), `
-		SELECT file_name, file FROM submissions WHERE id = ? AND (? = 'teacher' OR student_id = ?)
-	`, r.PathValue("id"), r.user.Role, r.user.ID)
+	var row *sql.Row
+	if history := r.URL.Query().Get("history"); history != "" {
+		row = a.db.QueryRowContext(r.Context(), `SELECT h.file_name,h.file FROM submission_history h JOIN submissions s ON s.id=h.submission_id
+ WHERE h.id=? AND s.id=? AND (?='teacher' OR s.student_id=?)`, history, r.PathValue("id"), r.user.Role, r.user.ID)
+	} else {
+		row = a.db.QueryRowContext(r.Context(), `SELECT file_name,file FROM submissions WHERE id=? AND (?='teacher' OR student_id=?)`, r.PathValue("id"), r.user.Role, r.user.ID)
+	}
 	if r.URL.Query().Get("play") == "1" {
 		var name string
 		var contents []byte
@@ -248,5 +251,43 @@ func (a *app) markFeedbackRead(w http.ResponseWriter, r apiRequest) error {
 		return err
 	}
 	writeJSON(w, http.StatusOK, true)
+	return nil
+}
+
+func (a *app) returnSubmission(w http.ResponseWriter, r apiRequest) error {
+	feedback, err := textField(r.fields["feedback"], "Что нужно исправить", 4000, false)
+	if err != nil {
+		return err
+	}
+	if err := a.reviewCurrent(r, nil, feedback, true); err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, true)
+	return nil
+}
+
+func (a *app) reviewCurrent(r apiRequest, score any, feedback string, returning bool) error {
+	var version any
+	if raw, ok := r.fields["version"]; ok {
+		n, err := integerField(raw, "Версия", 1, 1<<31-1)
+		if err != nil {
+			return err
+		}
+		version = n
+	}
+	result, err := a.db.ExecContext(r.Context(), `UPDATE submissions SET score=?,feedback=?,graded_at=? WHERE id=?
+ AND (score IS NOT NULL OR graded_at IS NULL) AND (NOT ? OR score IS NULL)
+ AND (? IS NULL OR ?=1+(SELECT count(*) FROM submission_history WHERE submission_id=submissions.id))`,
+		score, feedback, time.Now().UTC().Format(isoDate), r.PathValue("id"), returning, version, version)
+	if err != nil {
+		return err
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return apiError{409, "Работа изменилась. Обновите страницу перед проверкой."}
+	}
 	return nil
 }

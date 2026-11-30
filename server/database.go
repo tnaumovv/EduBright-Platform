@@ -48,6 +48,17 @@ CREATE TABLE IF NOT EXISTS submissions (
 	submitted_at TEXT NOT NULL, score INTEGER, feedback TEXT, graded_at TEXT,
 	UNIQUE(assignment_id, student_id)
 );
+CREATE TABLE IF NOT EXISTS submission_history (
+ id INTEGER PRIMARY KEY, submission_id INTEGER NOT NULL REFERENCES submissions(id),
+ file_name TEXT NOT NULL, file BLOB NOT NULL, comment TEXT NOT NULL,
+ submitted_at TEXT NOT NULL, feedback TEXT, reviewed_at TEXT
+);
+CREATE INDEX IF NOT EXISTS submission_versions ON submission_history(submission_id,id);
+CREATE TRIGGER IF NOT EXISTS archive_submission BEFORE UPDATE OF file ON submissions
+BEGIN
+ INSERT INTO submission_history(submission_id,file_name,file,comment,submitted_at,feedback,reviewed_at)
+ VALUES(OLD.id,OLD.file_name,OLD.file,OLD.comment,OLD.submitted_at,OLD.feedback,OLD.graded_at);
+END;
 CREATE TABLE IF NOT EXISTS materials (
 	id INTEGER PRIMARY KEY, title TEXT NOT NULL, description TEXT NOT NULL,
 	file_name TEXT NOT NULL, file BLOB NOT NULL, created_at TEXT NOT NULL

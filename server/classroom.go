@@ -17,17 +17,28 @@ type assignment struct {
 	Submission  *submission `json:"submission"`
 }
 
+type pastSubmission struct {
+	ID          int64   `json:"id"`
+	FileName    string  `json:"fileName"`
+	SubmittedAt string  `json:"submittedAt"`
+	Comment     string  `json:"comment"`
+	Feedback    *string `json:"feedback"`
+	ReviewedAt  *string `json:"reviewedAt"`
+}
+
 type submission struct {
-	FeedbackRead bool    `json:"feedbackRead"`
-	ID           int64   `json:"id"`
-	AssignmentID int64   `json:"assignmentId"`
-	FileName     string  `json:"fileName"`
-	Comment      string  `json:"comment"`
-	SubmittedAt  string  `json:"submittedAt"`
-	Score        *int    `json:"score"`
-	Feedback     *string `json:"feedback"`
-	GradedAt     *string `json:"gradedAt"`
-	StudentName  string  `json:"studentName"`
+	History      []pastSubmission `json:"history,omitempty"`
+	Returned     bool             `json:"returned"`
+	FeedbackRead bool             `json:"feedbackRead"`
+	ID           int64            `json:"id"`
+	AssignmentID int64            `json:"assignmentId"`
+	FileName     string           `json:"fileName"`
+	Comment      string           `json:"comment"`
+	SubmittedAt  string           `json:"submittedAt"`
+	Score        *int             `json:"score"`
+	Feedback     *string          `json:"feedback"`
+	GradedAt     *string          `json:"gradedAt"`
+	StudentName  string           `json:"studentName"`
 }
 
 type material struct {
@@ -81,15 +92,37 @@ func (a *app) classroom(w http.ResponseWriter, r apiRequest) error {
 	isTeacher := r.user.Role == roleTeacher
 	submissions, err := queryList(ctx, tx, `
 		SELECT s.id, s.assignment_id, s.file_name, s.comment, s.submitted_at,
-			s.score, s.feedback, s.graded_at, u.name, EXISTS(SELECT 1 FROM feedback_reads f WHERE f.submission_id=s.id AND f.graded_at=s.graded_at)
+			s.score, s.feedback, s.graded_at, u.name, (s.score IS NULL AND s.graded_at IS NOT NULL), EXISTS(SELECT 1 FROM feedback_reads f WHERE f.submission_id=s.id AND f.graded_at=s.graded_at)
 		FROM submissions s JOIN users u ON s.student_id = u.id
 		WHERE (? = 1 OR s.student_id = ?) ORDER BY s.submitted_at DESC
 	`, func(row *sql.Rows, s *submission) error {
 		return row.Scan(&s.ID, &s.AssignmentID, &s.FileName, &s.Comment, &s.SubmittedAt,
-			&s.Score, &s.Feedback, &s.GradedAt, &s.StudentName, &s.FeedbackRead)
+			&s.Score, &s.Feedback, &s.GradedAt, &s.StudentName, &s.Returned, &s.FeedbackRead)
 	}, isTeacher, r.user.ID)
 	if err != nil {
 		return err
+	}
+	historyRows, err := tx.QueryContext(ctx, `SELECT h.submission_id,h.id,h.file_name,h.submitted_at,h.comment,h.feedback,h.reviewed_at
+ FROM submission_history h JOIN submissions s ON s.id=h.submission_id WHERE (? OR s.student_id=?) ORDER BY h.id`, isTeacher, r.user.ID)
+	if err != nil {
+		return err
+	}
+	histories := map[int64][]pastSubmission{}
+	for historyRows.Next() {
+		var id int64
+		var past pastSubmission
+		if err := historyRows.Scan(&id, &past.ID, &past.FileName, &past.SubmittedAt, &past.Comment, &past.Feedback, &past.ReviewedAt); err != nil {
+			historyRows.Close()
+			return err
+		}
+		histories[id] = append(histories[id], past)
+	}
+	historyRows.Close()
+	if err := historyRows.Err(); err != nil {
+		return err
+	}
+	for i := range submissions {
+		submissions[i].History = histories[submissions[i].ID]
 	}
 	if !isTeacher {
 		byAssignment := make(map[int64]*submission, len(submissions))
