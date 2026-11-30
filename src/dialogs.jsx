@@ -267,11 +267,22 @@ function AssignmentDetails({ assignment, toneLesson, teacher, submissions, mutat
   );
 }
 
+function PreparationForm({ lesson, materials, mutate, busy }) {
+  return <MutationForm action="Сохранить материалы" busy={busy}
+    save={form => mutate(`/lessons/${lesson.id}/materials`, {materialIds: form.getAll('material').map(Number)}, 'Материалы урока сохранены.', 'PUT')}>
+    {materials.length ? materials.map(item => <label key={item.id} className="prep-option">
+      <input type="checkbox" name="material" value={item.id} defaultChecked={lesson.materialIds?.includes(item.id)} />
+      <span>{item.title}<small>{item.fileName}</small></span>
+    </label>) : <p className="muted">Сначала добавьте файл в материалы курса.</p>}
+  </MutationForm>;
+}
+
 function LessonDetails({ lesson, open, teacher }) {
   return (
     <>
       <div className="lesson-meta"><LessonDate lesson={lesson} /><PlatformBadge platform={lesson.platform} /></div>
       {lesson.description && <div className="dialog-text"><p>{lesson.description}</p></div>}
+      {teacher && <Button onClick={event => open('lesson-materials', lesson.id, event)}>Материалы для подготовки</Button>}
       {lesson.assignmentId && <section className="dialog-text">
         <h3>Практика четырёх тонов</h3>
         <p>Прослушайте слоги, затем запишите своё произношение.</p>
@@ -439,6 +450,11 @@ function dialogParts(dialog, data, actions) {
       return ['Создать задание', 'Новое домашнее задание для курса HSK 1.', <AssignmentForm {...actions} />];
     case 'material-form':
       return ['Добавить материал', 'Файл появится в материалах курса.', <MaterialForm {...actions} />];
+    case 'lesson-materials': {
+      const lesson = data.lessons.find(item => item.id === id);
+      if (!teacher || !lesson) break;
+      return ['Материалы для подготовки', lesson.title, <PreparationForm lesson={lesson} materials={data.materials} {...actions} />];
+    }
     case 'lesson-form': {
       const lesson = data.lessons.find((item) => item.id === id);
       return [lesson ? 'Редактировать урок' : 'Назначить урок', 'Время начала указывается по Астане.',

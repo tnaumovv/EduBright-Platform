@@ -531,3 +531,5 @@ body { line-height: normal; }
 .home-feedback span { display:-webkit-box; overflow:hidden; -webkit-box-orient:vertical; -webkit-line-clamp:3; font-size:14px; overflow-wrap:anywhere; }
 .agenda-day button:hover,.home-feedback:hover { background:var(--sheet-soft); }
 @media(max-width:760px) { .student-next { align-items:start; flex-direction:column; gap:16px; } .student-columns { grid-template-columns:1fr; } }
+.prep-option { display:flex; align-items:center; gap:12px; min-height:44px; cursor:pointer; }
+.prep-option small { display:block; color:var(--muted); font-size:12px; }
