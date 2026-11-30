@@ -514,3 +514,20 @@ body { line-height: normal; }
 .tone-examples > div { display:flex; align-items:center; gap:12px; }
 .tone-examples strong { flex:0 0 5em; }
 .tone-examples audio, .submission-audio { width:100%; min-width:0; height:40px; }
+
+.student-next { display:flex; align-items:center; justify-content:space-between; gap:24px; padding:clamp(20px,4vw,38px); border-inline-start:4px solid var(--brand-text); background:linear-gradient(105deg,var(--rose-fill),var(--sheet) 85%); }
+.student-action-label { display:flex; align-items:center; gap:8px; color:var(--brand-text); font-size:13px; font-weight:700; }
+.student-next h2 { margin:9px 0 4px; font-size:clamp(23px,3vw,34px); line-height:1.17; font-weight:750; letter-spacing:-.035em; overflow-wrap:anywhere; }
+.student-next p,.home-feedback small,.agenda-day small { color:var(--muted); font-size:13px; }
+.student-next .button { flex:none; }
+.student-columns { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); align-items:start; gap:16px; margin-top:16px; }
+.agenda-day h3 { margin:15px 0 4px; font-size:13px; font-weight:700; }
+.agenda-day button,.home-feedback { width:100%; min-height:44px; border:0; border-top:1px solid var(--line); color:var(--ink); background:transparent; text-align:left; }
+.agenda-day button { display:grid; grid-template-columns:48px minmax(0,1fr) auto; align-items:center; gap:10px; padding:10px 3px; }
+.agenda-day time { font-size:13px; font-variant-numeric:tabular-nums; }
+.agenda-day strong,.agenda-day small,.home-feedback strong { display:block; }
+.agenda-day strong,.home-feedback strong { font-size:15px; font-weight:650; overflow-wrap:anywhere; }
+.home-feedback { display:grid; gap:4px; padding:12px 3px; }
+.home-feedback span { display:-webkit-box; overflow:hidden; -webkit-box-orient:vertical; -webkit-line-clamp:3; font-size:14px; overflow-wrap:anywhere; }
+.agenda-day button:hover,.home-feedback:hover { background:var(--sheet-soft); }
+@media(max-width:760px) { .student-next { align-items:start; flex-direction:column; gap:16px; } .student-columns { grid-template-columns:1fr; } }

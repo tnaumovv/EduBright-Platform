@@ -1,3 +1,4 @@
+import { StudentHome } from './student-home.jsx';
 import { Icon } from './icons.jsx';
 import { gradedAssignments, isTeacher, isUpcoming, platformName, shortDay, time } from './classroom.js';
 
@@ -175,6 +176,7 @@ export function LearningProgress({ data, route, open }) {
 
 export function Overview({ data, open }) {
   const teacher = isTeacher(data);
+  if (!teacher) return <StudentHome key={data.user.id} data={data} open={open} />;
   const upcoming = data.lessons.filter(isUpcoming);
   const first = upcoming[0];
   const total = data.assignments.length;
