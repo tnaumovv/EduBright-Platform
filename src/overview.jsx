@@ -1,6 +1,7 @@
+import { TeacherAgenda } from './teacher-home.jsx';
 import { StudentHome } from './student-home.jsx';
 import { Icon } from './icons.jsx';
-import { gradedAssignments, isTeacher, isUpcoming, platformName, shortDay, time } from './classroom.js';
+import { gradedAssignments, isTeacher, shortDay } from './classroom.js';
 
 export function SectionHeader({ title, icon, tone = 'blue', route, link }) {
   return (
@@ -9,35 +10,6 @@ export function SectionHeader({ title, icon, tone = 'blue', route, link }) {
         <h2 className="panel-title">{title}</h2></div>
       {route && <a className="text-link" href={`#${route}`}>{link}<Icon name="chevron" size={15} /></a>}
     </div>
-  );
-}
-
-function Stat({ title, value, caption, icon, tone, route, onClick, actionLabel, compact }) {
-  const contents = <>
-    <span className="stat-label">{title}</span>
-    <span className={`item-icon tone-${tone}`}><Icon name={icon} size={20} /></span>
-    <strong className={`stat-number${compact ? ' stat-word' : ''}`}>{value}</strong><span className="stat-caption">{caption}</span>
-  </>;
-  if (onClick) return <button type="button" className="panel stat" aria-haspopup="dialog" aria-label={actionLabel} title={actionLabel} onClick={onClick}>{contents}</button>;
-  if (route) return <a href={`#${route}`} className="panel stat">{contents}</a>;
-  return <div className="panel stat">{contents}</div>;
-}
-
-function Schedule({ lessons, open }) {
-  return (
-    <section className="panel widget schedule-widget">
-      <SectionHeader title="Ближайшие занятия" icon="calendar" route="lessons" link="Календарь" />
-      {lessons.length ? <div className="timeline">{lessons.slice(0, 3).map((lesson) => (
-        <button className="schedule-row" type="button" key={lesson.id} onClick={(event) => open('lesson', lesson.id, event)}>
-          <span className="schedule-date"><strong>{shortDay(lesson.startsAt)}</strong>
-            <small>{time(lesson.startsAt)}–{time(Date.parse(lesson.startsAt) + lesson.duration * 60_000)}</small></span>
-          <span className="timeline-marker" />
-          <span className="schedule-copy"><strong>{lesson.title}</strong><small>Китайский язык · HSK 1</small></span>
-          <span className={`platform-label platform-${lesson.platform}`}><Icon name="video" size={14} />{platformName(lesson.platform)}</span>
-          <Icon name="chevron" size={14} />
-        </button>
-      ))}</div> : <p className="widget-empty">Ближайших уроков пока нет.</p>}
-    </section>
   );
 }
 
@@ -177,16 +149,10 @@ export function LearningProgress({ data, route, open }) {
 export function Overview({ data, open }) {
   const teacher = isTeacher(data);
   if (!teacher) return <StudentHome key={data.user.id} data={data} open={open} />;
-  const upcoming = data.lessons.filter(isUpcoming);
-  const first = upcoming[0];
   const total = data.assignments.length;
-  const submitted = teacher ? data.submissions.length : data.assignments.filter((item) => item.submission).length;
+  const submitted = data.submissions.length;
   const history = gradeHistory(data, teacher);
   const checked = history.length;
-  const enrollment = data.enrollment;
-  const group = enrollment?.mode === 'group';
-  const enrollmentTitle = enrollment ? (group ? 'В группе' : '1 на 1') : '—';
-  const enrollmentCaption = enrollment ? (group ? enrollment.groupName : 'Индивидуально') : 'Формат ещё не указан';
   return (
     <div className="overview">
       <div className="page-heading dashboard-heading">
@@ -194,24 +160,8 @@ export function Overview({ data, open }) {
           <p className="page-subtitle">Китайский язык <i className="inline-dot" /> HSK 1</p></div>
         <a className="overview-date" href="#lessons"><Icon name="calendar" size={17} />{shortDay(new Date())}</a>
       </div>
-      {first && <div className="overview-mobile-next">
-        <button type="button" className="mobile-next-card" onClick={(event) => open('lesson', first.id, event)}>
-          <span className="mobile-next-copy"><small>Ближайший урок</small><strong>{first.title}</strong>
-            <span>{shortDay(first.startsAt)} · {time(first.startsAt)}</span></span>
-          <span className="mobile-next-icon"><Icon name="video" size={23} /></span>
-        </button>
-      </div>}
-      <div className="stats-grid dashboard-stats">
-        <Stat title="Мой курс" value="HSK 1" caption="Китайский язык" icon="book" tone="blue" route="materials" />
-        <Stat title="Онлайн-уроки" value={upcoming.length} caption="В расписании" icon="video" tone="sky" route="lessons" />
-        <Stat title={teacher ? 'На проверке' : 'К сдаче'} value={teacher ? submitted - checked : total - submitted} caption="Домашние задания"
-          icon="assignment" tone="rose" route={teacher ? 'grades' : 'assignments'} />
-        <Stat title="Формат занятий" value={enrollmentTitle} compact={group}
-          caption={enrollmentCaption} actionLabel={`Формат занятий: ${enrollmentTitle}. Изменить формат`}
-          icon={group ? 'users' : 'user'} tone="mint" onClick={teacher ? (event) => open('enrollment', null, event) : undefined} />
-      </div>
+      <TeacherAgenda data={data} open={open} />
       <div className="dashboard-grid">
-        <Schedule lessons={upcoming} open={open} />
         <Progress {...{teacher, total, submitted, checked}} />
         <div className="dashboard-goals">
           <Goals {...{teacher, total, submitted, checked, open}} /><ReadingCard />

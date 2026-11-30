@@ -1,3 +1,4 @@
+import { waitingSubmissions } from './teacher-agenda.js';
 import { Icon } from './icons.jsx';
 import {
   assignmentState, day, gradedAssignments, isTeacher, isUpcoming, platformName, shortDay,
@@ -229,7 +230,7 @@ function GradesPage({ assignments, open }) {
 }
 
 function ReviewsPage({ data, filter, onFilter, open }) {
-  const items = data.submissions.filter((item) => (item.score == null) === (filter === 'pending'));
+  const items = filter === 'pending' ? waitingSubmissions(data.submissions) : data.submissions.filter(item => item.score != null);
   return (
     <>
       <Heading title="Проверка работ" subtitle="Скачивайте работы учеников и публикуйте оценки." />
