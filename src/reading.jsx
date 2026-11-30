@@ -1,3 +1,4 @@
+import { rememberBook, savedPage } from './reading-progress.js';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { request } from './classroom.js';
@@ -324,26 +325,20 @@ function ReadingPage({ text, start, anchor, lookup }) {
   </div>;
 }
 
-function readPage(key) {
-  try { const number = Number(localStorage.getItem(key)); return Number.isSafeInteger(number) && number >= 0 ? number : 0; }
-  catch { return 0; }
-}
-
 function BookText({ book, userId, anchor }) {
   const pages = useMemo(() => paginate(book.text), [book.text]);
-  const key = `edubright.reading.${userId}.${book.id}`;
   const [page, setPage] = useState(() => {
     const marked = pages.findIndex(p => anchor != null && anchor >= p.start && anchor < p.start + p.text.length);
-    return marked >= 0 ? marked : Math.min(pages.length - 1, readPage(key));
+    return marked >= 0 ? marked : Math.min(pages.length - 1, savedPage(userId, book.id));
   });
   const [position, setPosition] = useState(0);
   const [word, setWord] = useState('');
   const vocabulary = useResource('/vocabulary');
   const [justSaved, setJustSaved] = useState({});
   const top = useRef(null);
+  useEffect(() => { rememberBook(userId, book, page); }, [userId, book, page]);
   function turn(nextPage) {
     setPage(nextPage);
-    try { localStorage.setItem(key, String(nextPage)); } catch { /* Reading remains available without storage. */ }
     top.current?.scrollIntoView({ block: 'start' });
     top.current?.focus({ preventScroll: true });
   }
