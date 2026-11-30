@@ -147,3 +147,43 @@ html[data-theme="dark"] .rd-art { background:color-mix(in srgb,var(--back) 68%,#
   .rd-study { flex-wrap:nowrap; }
   .rd-study > svg { display:block; }
 }
+
+/* Illustrated clothbound editions */
+.rd-art { min-height:230px; }
+.rd-cover { width:139px; height:190px; padding:9px 10px 8px 14px; gap:4px; background:linear-gradient(90deg,#10120e66,transparent 5%,#fff2 6%,transparent 8%),var(--cover); box-shadow:1px 1px #d5c8ab,2px 2px #f3e4c7,3px 3px #a79a81,7px 10px 16px #11293b38; }
+.rd-cover-head { order:-2; }
+.rd-cover-print { order:-1; width:100%; height:97px; object-fit:cover; border:1px solid var(--foil); }
+.rd-cover-title,.rd-cover-title.is-chinese { align-self:start; padding:0; font-size:19px; letter-spacing:.02em; line-height:1.15; -webkit-line-clamp:2; text-align:start; }
+.rd-cover-foot { margin-top:auto; }
+
+/* Warm rag paper, shaded binding edge and stacked leaves */
+.rd-paper { --paper:#faf2df; --print:#342e25; --rule:#cbbd9e; --caption:#665a46; position:relative; max-width:790px; border:1px solid var(--rule); border-left:5px solid #695240; border-radius:3px 11px 9px 2px; background:linear-gradient(90deg,#64523336,transparent 3%,#fff2 5%,transparent 9%),url('/assets/books/grain.png'),linear-gradient(105deg,var(--paper),#fff8e9 60%,#f2e5ca); box-shadow:1px 2px #b5a78e,2px 4px #f4ead5,3px 5px #b8aa90,4px 7px #ece2cc,5px 8px #826e56,6px 16px 28px #33281b24; color:var(--print); }
+.rd-paper header,.rd-paper footer { margin:0 clamp(18px,6%,52px); padding:18px 0; color:var(--caption); border-color:var(--rule); }
+.rd-paper header span:first-child { color:var(--caption); }
+.rd-passage { min-height:245px; padding:clamp(24px,5vw,52px) clamp(18px,7%,60px) 16px; color:var(--print); line-height:1.95; }
+.rd-passage button:hover,.rd-passage button:focus-visible { background:#e5d4a6; color:#352e20; }
+.rd-folio { display:flex; align-items:center; justify-content:center; gap:12px; padding:12px 0 25px; font:italic 16px Georgia,serif; color:var(--caption); }
+.rd-folio i { width:22px; height:1px; background:var(--rule); }
+.rd-back { min-height:40px; padding:0 14px; border:1px solid var(--strong-line); border-radius:8px; background:var(--sheet); color:var(--ink); }
+.rd-exit-bottom { display:block; width:fit-content; margin:0 auto 18px; color:var(--caption); font-size:13px; text-underline-offset:3px; }
+html[data-theme="dark"] .rd-paper { --print:#eee2c7; --caption:#d7c7a7; --rule:#71634c; background:linear-gradient(90deg,#17140f99,transparent 6%),url('/assets/books/grain.png'),#39352d; }
+
+/* Dictionary slip */
+.rd-slip.dialog-content { width:min(425px,calc(100vw - 28px)); padding:clamp(20px,4vw,30px); border-top:5px solid #9b4438; border-radius:5px 5px 14px 14px; }
+.rd-slip .dialog-heading { margin-bottom:12px; }
+.rd-slip .dialog-title { font-size:14px; font-weight:650; letter-spacing:.035em; color:var(--muted); }
+.rd-slip .dialog-description { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+.rd-slip .rd-word-head { justify-content:center; flex-direction:column; gap:10px; padding:19px 8px; border:0; border-radius:0; background:transparent; text-align:center; }
+.rd-slip .rd-word-head strong { color:var(--ink); font-size:clamp(46px,7vw,68px); line-height:1.2; font-weight:500; }
+.rd-slip .rd-word-head span { margin-top:4px; font-size:17px; letter-spacing:.04em; }
+.rd-slip .rd-audio button { border:1px solid var(--line); border-radius:20px; padding:3px 14px; color:var(--ink); background:var(--sheet-soft); }
+.rd-slip .rd-definition { padding-top:14px; border-top:1px solid var(--line); }
+.rd-slip .rd-definition p { margin-top:5px; font-size:19px; }
+.rd-slip .rd-word-detail .dialog-actions { justify-content:stretch; }
+.rd-slip .rd-word-detail .dialog-actions button { width:100%; justify-content:center; }
+@media (max-width:760px) {
+  .rd-art { min-height:185px; }
+  .rd-cover { width:min(114px,82%); height:156px; }
+  .rd-cover-print { height:69px; }
+  .rd-cover-title,.rd-cover-title.is-chinese { font-size:17px; }
+}

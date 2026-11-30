@@ -32,12 +32,12 @@ function LoadState({ resource }) {
   </div>;
 }
 
-function ReaderDialog({ title, description, dismiss, children, busy = false }) {
+function ReaderDialog({ title, description, dismiss, children, busy = false, wordStyle = false }) {
   const focusOrigin = useRef(document.activeElement);
   return <Dialog.Root open onOpenChange={(nextOpen) => { if (!nextOpen && !busy) dismiss(); }}>
     <Dialog.Portal>
       <Dialog.Overlay className="dialog-overlay" />
-      <Dialog.Content className="dialog-content rd-dialog" onCloseAutoFocus={(event) => {
+      <Dialog.Content className={`dialog-content rd-dialog${wordStyle ? ' rd-slip' : ''}`} onCloseAutoFocus={(event) => {
         event.preventDefault();
         const target = focusOrigin.current?.isConnected ? focusOrigin.current : document.getElementById('main-content');
         target?.focus({ preventScroll: true });
@@ -101,12 +101,15 @@ function UploadDialog({ dismiss, added, genres }) {
   </ReaderDialog>;
 }
 
+const coverTitles = ["我的朋友", "两杯茶", "我的星期天", "去北京的车票", "市场的早晨", "没有名字的信", "夜班书店", "河边的路", "一把旧钥匙", "最后一班车", "城市的声音", "慢一点的钟", "纸上的桥", "论语", "千字文", "三字經", "弟子規", "曹操诗集", "幽梦影"];
+
 function BookCover({ book, index }) {
   const [originalTitle] = book.title.split(' · ');
   const chineseTitle = han.test(originalTitle);
+  const illustration = book.own ? 20 : coverTitles.indexOf(originalTitle) + 1 || 20;
   return <div className={`rd-art rd-art-${colors[index % colors.length]}`} aria-hidden="true">
     <div className="rd-cover">
-      <div className="rd-cover-circle" /><div className="rd-cover-rays" />
+      <img className="rd-cover-print" src={`/assets/books/${String(illustration).padStart(2, '0')}.webp`} alt="" loading="lazy" />
       <div className="rd-cover-head"><span>EduBright</span><span lang="zh">阅读</span></div>
       <strong className={`rd-cover-title${chineseTitle ? ' is-chinese' : ''}`} lang={chineseTitle ? 'zh' : undefined}>{originalTitle}</strong>
       <div className="rd-cover-foot"><i /><span>{book.level}</span></div>
@@ -246,19 +249,19 @@ function WordCard({ entry, saved, onSaved }) {
 function Lookup({ word, dismiss, savedEntry, onSaved }) {
   const found = useResource(`/words?word=${encodeURIComponent(word)}`);
   const entry = savedEntry || found.value;
-  return <ReaderDialog title="Карточка слова" description="Перевод и произношение" dismiss={dismiss}>
+  return <ReaderDialog wordStyle title="Карточка слова" description="Перевод и произношение" dismiss={dismiss}>
     {entry ? <WordCard entry={entry} saved={!!savedEntry} onSaved={onSaved} /> : <LoadState resource={found} />}
   </ReaderDialog>;
 }
 
 function paginate(text) {
-  const pages = [];
-  let start = 0;
-  const pageSize = 650;
   if (text.includes('\f')) {
     const scenes = text.split('\f').filter((scene) => scene.trim());
     return scenes.length ? scenes.flatMap(paginate) : [''];
   }
+  const pages = [];
+  let start = 0;
+  const pageSize = 650;
   while (start < text.length) {
     let end = Math.min(start + pageSize, text.length);
     if (end < text.length) {
@@ -318,9 +321,11 @@ function BookText({ book, userId }) {
       <header><span><Icon name="library" size={17} /> Страница {page + 1} из {pages.length}</span>
         <span>Нажмите на слово, чтобы открыть перевод.</span></header>
       <ReadingPage text={pages[page]} lookup={setWord} />
+      <div className="rd-folio" aria-hidden="true"><i />{page + 1}<i /></div>
       <footer><Button disabled={page === 0} onClick={() => turn(page - 1)}>Назад</Button>
         <span aria-live="polite">{page + 1} / {pages.length}</span>
         <Button disabled={page >= pages.length - 1} onClick={() => turn(page + 1)}>Дальше <Icon name="arrow" size={15} /></Button></footer>
+      <a className="rd-exit-bottom" href="#books">Вернуться в библиотеку</a>
     </article>
     {word && <Lookup key={word} word={word} dismiss={() => setWord('')}
       savedEntry={justSaved[word] || vocabulary.value?.find((entry) => entry.word === word)}
@@ -330,7 +335,7 @@ function BookText({ book, userId }) {
 
 function Reader({ id, userId }) {
   const book = useResource(`/books/${id}`);
-  return <div className="rd-area"><a className="rd-back" href="#books"><Icon name="arrow" size={16} /> В библиотеку</a>
+  return <div className="rd-area"><a className="rd-back" href="#books"><Icon name="arrow" size={16} /> Выйти из книги</a>
     {book.error || !book.value ? <LoadState resource={book} /> : <BookText book={book.value} userId={userId} />}</div>;
 }
 
@@ -490,7 +495,7 @@ function Dictionary() {
     </section>
     <p className="rd-source-footer"><a className="rd-source" href="/dictionary-sources.html" target="_blank" rel="noreferrer">Сведения о словаре</a></p>
     {practice && <Practice {...practice} dismiss={() => setPractice(null)} mark={mark} />}
-    {selected && <ReaderDialog title="Слово из словаря" description={selected.learned ? 'Выучено' : 'На повторении'} dismiss={() => { setDetail(null); setConfirm(null); }} busy={busy}>
+    {selected && <ReaderDialog wordStyle title="Слово из словаря" description={selected.learned ? 'Выучено' : 'На повторении'} dismiss={() => { setDetail(null); setConfirm(null); }} busy={busy}>
       <WordCard entry={selected} saved />
       {confirm === selected.word ? <div className="rd-delete"><p>Удалить слово «{selected.word}» из словаря?</p>
         {error && <p className="form-error" role="alert">{error}</p>}
