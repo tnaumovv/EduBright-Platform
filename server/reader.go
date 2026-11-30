@@ -50,7 +50,12 @@ func (a *app) initReader() error {
 			pinyin TEXT NOT NULL, translation TEXT NOT NULL, synonyms TEXT NOT NULL,
 			learned INTEGER NOT NULL DEFAULT 0 CHECK (learned IN (0,1)),
 			PRIMARY KEY(user_id, word)
-		);`); err != nil {
+        );
+        CREATE TABLE IF NOT EXISTS vocabulary_sources (
+            user_id INTEGER NOT NULL, word TEXT NOT NULL, book_id INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+            offset INTEGER NOT NULL, sentence TEXT NOT NULL, PRIMARY KEY(user_id,word),
+            FOREIGN KEY(user_id,word) REFERENCES vocabulary(user_id,word) ON DELETE CASCADE
+        );`); err != nil {
 		return err
 	}
 	for _, book := range books {

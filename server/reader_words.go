@@ -17,7 +17,8 @@ type wordDefinition struct {
 
 type vocabularyWord struct {
 	wordDefinition
-	Learned bool `json:"learned"`
+	Source  *wordSource `json:"source,omitempty"`
+	Learned bool        `json:"learned"`
 }
 
 func readerDefinition(word string) wordDefinition {
@@ -40,8 +41,8 @@ func (a *app) findWord(w http.ResponseWriter, r apiRequest) error {
 
 func (a *app) vocabulary(w http.ResponseWriter, r apiRequest) error {
 	rows, err := a.db.QueryContext(r.Context(), `
-		SELECT word, pinyin, translation, synonyms, learned
-		FROM vocabulary WHERE user_id = ? ORDER BY rowid DESC
+		SELECT word, pinyin, translation, synonyms, learned, `+sourceJSON+`
+		FROM vocabulary v WHERE user_id = ? ORDER BY rowid DESC
 	`, r.user.ID)
 	if err != nil {
 		return err
@@ -51,11 +52,17 @@ func (a *app) vocabulary(w http.ResponseWriter, r apiRequest) error {
 	for rows.Next() {
 		var entry vocabularyWord
 		var synonyms string
-		if err := rows.Scan(&entry.Word, &entry.Pinyin, &entry.Translation, &synonyms, &entry.Learned); err != nil {
+		var source sql.NullString
+		if err := rows.Scan(&entry.Word, &entry.Pinyin, &entry.Translation, &synonyms, &entry.Learned, &source); err != nil {
 			return err
 		}
 		if err := json.Unmarshal([]byte(synonyms), &entry.Synonyms); err != nil {
 			return err
+		}
+		if source.Valid {
+			if err := json.Unmarshal([]byte(source.String), &entry.Source); err != nil {
+				return err
+			}
 		}
 		words = append(words, entry)
 	}
@@ -113,7 +120,12 @@ func (a *app) saveWord(w http.ResponseWriter, r apiRequest) error {
 	}
 	entry := vocabularyWord{wordDefinition: definition}
 	var savedSynonyms string
-	err = a.db.QueryRowContext(r.Context(), `
+	tx, err := a.db.BeginTx(r.Context(), nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	err = tx.QueryRowContext(r.Context(), `
 		INSERT INTO vocabulary(user_id, word, pinyin, translation, synonyms)
 		SELECT ?, ?, ?, ?, ?
 		WHERE ? <> '' OR EXISTS (SELECT 1 FROM vocabulary WHERE user_id = ? AND word = ?)
@@ -132,6 +144,21 @@ func (a *app) saveWord(w http.ResponseWriter, r apiRequest) error {
 		return err
 	}
 	if err := json.Unmarshal([]byte(savedSynonyms), &entry.Synonyms); err != nil {
+		return err
+	}
+	if err := saveWordSource(tx, r, word); err != nil {
+		return err
+	}
+	var source sql.NullString
+	if err := tx.QueryRowContext(r.Context(), `SELECT `+sourceJSON+` FROM vocabulary v WHERE user_id=? AND word=?`, r.user.ID, word).Scan(&source); err != nil {
+		return err
+	}
+	if source.Valid {
+		if err := json.Unmarshal([]byte(source.String), &entry.Source); err != nil {
+			return err
+		}
+	}
+	if err := tx.Commit(); err != nil {
 		return err
 	}
 	writeJSON(w, http.StatusOK, entry)
