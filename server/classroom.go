@@ -38,13 +38,14 @@ type material struct {
 }
 
 type lesson struct {
-	ID          int64   `json:"id"`
-	Title       string  `json:"title"`
-	Description string  `json:"description"`
-	Platform    string  `json:"platform"`
-	StartsAt    string  `json:"startsAt"`
-	Duration    int     `json:"duration"`
-	URL         *string `json:"url"`
+	AssignmentID *int64  `json:"assignmentId,omitempty"`
+	ID           int64   `json:"id"`
+	Title        string  `json:"title"`
+	Description  string  `json:"description"`
+	Platform     string  `json:"platform"`
+	StartsAt     string  `json:"startsAt"`
+	Duration     int     `json:"duration"`
+	URL          *string `json:"url"`
 }
 
 type classroomState struct {
@@ -109,9 +110,9 @@ func (a *app) classroom(w http.ResponseWriter, r apiRequest) error {
 		return err
 	}
 	lessons, err := queryList(ctx, tx, `
-		SELECT id, title, description, platform, starts_at, duration, url FROM lessons ORDER BY starts_at, id
+		SELECT l.id, l.title, l.description, l.platform, l.starts_at, l.duration, l.url, t.assignment_id FROM lessons l LEFT JOIN lesson_tasks t ON t.lesson_id=l.id ORDER BY l.starts_at, l.id
 	`, func(row *sql.Rows, l *lesson) error {
-		return row.Scan(&l.ID, &l.Title, &l.Description, &l.Platform, &l.StartsAt, &l.Duration, &l.URL)
+		return row.Scan(&l.ID, &l.Title, &l.Description, &l.Platform, &l.StartsAt, &l.Duration, &l.URL, &l.AssignmentID)
 	})
 	if err != nil {
 		return err

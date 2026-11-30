@@ -18,6 +18,9 @@ CREATE TABLE IF NOT EXISTS users (
 	id INTEGER PRIMARY KEY, role TEXT NOT NULL UNIQUE CHECK (role IN ('student', 'teacher')),
 	name TEXT NOT NULL, initials TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS lesson_tasks (
+ lesson_id INTEGER PRIMARY KEY REFERENCES lessons(id), assignment_id INTEGER NOT NULL REFERENCES assignments(id)
+);
 CREATE TABLE IF NOT EXISTS profiles (
  user_id INTEGER PRIMARY KEY REFERENCES users(id),
  first_name TEXT NOT NULL, last_name TEXT NOT NULL, avatar TEXT NOT NULL DEFAULT ''
@@ -122,6 +125,13 @@ func seedDatabase(db *sql.DB) error {
 	}
 	if _, err := tx.Exec(`INSERT OR IGNORE INTO enrollments (student_id,mode,group_name)
   SELECT id,'group','HSK 1 · Первая группа' FROM users WHERE role='student'`); err != nil {
+		return err
+	}
+	// Both rows are created by insertDemoCourse on a fresh installation.
+	if _, err := tx.Exec(`INSERT OR IGNORE INTO lesson_tasks
+ SELECT l.id,a.id FROM lessons l JOIN assignments a ON a.id=1
+ WHERE l.id=1 AND a.title='Пиньинь и четыре тона';
+ UPDATE lessons SET title='Пиньинь и четыре тона' WHERE id=1 AND title='Тоны и произношение'`); err != nil {
 		return err
 	}
 	return tx.Commit()

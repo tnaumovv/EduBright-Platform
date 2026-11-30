@@ -262,11 +262,20 @@ function AssignmentDetails({ assignment, teacher, submissions, mutate, busy, ope
   );
 }
 
-function LessonDetails({ lesson }) {
+function LessonDetails({ lesson, open, teacher }) {
   return (
     <>
       <div className="lesson-meta"><LessonDate lesson={lesson} /><PlatformBadge platform={lesson.platform} /></div>
       {lesson.description && <div className="dialog-text"><p>{lesson.description}</p></div>}
+      {lesson.assignmentId && <section className="dialog-text">
+        <h3>Практика четырёх тонов</h3>
+        <p>Прослушайте слоги, затем запишите своё произношение.</p>
+        <div className="tone-examples">{[['妈', 'mā'], ['麻', 'má'], ['马', 'mǎ'], ['骂', 'mà']].map(([word, pinyin]) =>
+          <div key={word}><strong lang="zh">{word} · {pinyin}</strong><audio controls preload="none" aria-label={pinyin}
+            src={`/api/pronunciation?word=${word}`} /></div>)}</div>
+        <Button kind="primary" onClick={event => open('assignment', lesson.assignmentId, event)}>
+          {teacher ? 'Открыть работы учеников' : 'Перейти к заданию'}</Button>
+      </section>}
       {lesson.url ? (
         <div className="dialog-actions">
           <a className="button primary" href={lesson.url} target="_blank" rel="noopener noreferrer">
@@ -407,7 +416,7 @@ function dialogParts(dialog, data, actions) {
     case 'lesson': {
       const lesson = data.lessons.find((item) => item.id === id);
       if (!lesson) break;
-      return [lesson.title, `${platformName(lesson.platform)} · время по Астане`, <LessonDetails lesson={lesson} />];
+      return [lesson.title, `${platformName(lesson.platform)} · время по Астане`, <LessonDetails lesson={lesson} open={actions.open} teacher={teacher} />];
     }
     case 'assignment-form':
       return ['Создать задание', 'Новое домашнее задание для курса HSK 1.', <AssignmentForm {...actions} />];

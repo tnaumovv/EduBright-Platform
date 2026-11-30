@@ -509,3 +509,8 @@ body { line-height: normal; }
 .avatar-crop canvas:active { cursor:grabbing; }
 .crop-zoom { display:grid; grid-template-columns:1fr auto; gap:6px; font-size:13px; }
 .crop-zoom input { grid-column:1 / -1; width:100%; }
+
+.tone-examples { display:grid; gap:8px; margin:12px 0 16px; }
+.tone-examples > div { display:flex; align-items:center; gap:12px; }
+.tone-examples strong { flex:0 0 5em; }
+.tone-examples audio, .submission-audio { width:100%; min-width:0; height:40px; }
