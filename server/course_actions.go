@@ -1,0 +1,220 @@
+package main
+
+import (
+	"database/sql"
+	"errors"
+	"mime"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+)
+
+func (a *app) createAssignment(w http.ResponseWriter, r apiRequest) error {
+	title, err := textField(r.fields["title"], "Название", 120, false)
+	if err != nil {
+		return err
+	}
+	module, err := textField(r.fields["module"], "Модуль", 80, false)
+	if err != nil {
+		return err
+	}
+	description, err := textField(r.fields["description"], "Условие", 6000, false)
+	if err != nil {
+		return err
+	}
+	due, err := dateField(r.fields["dueAt"], "Срок сдачи")
+	if err != nil {
+		return err
+	}
+	maxScore, err := integerField(r.fields["maxScore"], "Максимальный балл", 1, 1000)
+	if err != nil {
+		return err
+	}
+	result, err := a.db.ExecContext(r.Context(), `
+		INSERT INTO assignments (title, module, description, due_at, max_score, created_at)
+		VALUES (?, ?, ?, ?, ?, ?)
+	`, title, module, description, due, maxScore, time.Now().UTC().Format(isoDate))
+	return created(w, result, err)
+}
+
+func (a *app) submitAssignment(w http.ResponseWriter, r apiRequest) error {
+	ctx := r.Context()
+	var assignmentID int64
+	err := a.db.QueryRowContext(ctx, "SELECT id FROM assignments WHERE id = ?", r.PathValue("id")).Scan(&assignmentID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return apiError{http.StatusNotFound, "Задание недоступно."}
+	}
+	if err != nil {
+		return err
+	}
+	file, fields, err := readUpload(w, r.Request)
+	if err != nil {
+		return err
+	}
+	comment, err := textField(fields["comment"], "Комментарий", 1200, true)
+	if err != nil {
+		return err
+	}
+	var id int64
+	err = a.db.QueryRowContext(ctx, `
+		INSERT INTO submissions (assignment_id, student_id, file_name, file, comment, submitted_at)
+		VALUES (?, ?, ?, ?, ?, ?)
+		ON CONFLICT (assignment_id, student_id) DO UPDATE SET file_name = excluded.file_name,
+			file = excluded.file, comment = excluded.comment, submitted_at = excluded.submitted_at
+		WHERE submissions.score IS NULL
+		RETURNING id
+	`, assignmentID, r.user.ID, file.name, file.contents, comment, time.Now().UTC().Format(isoDate)).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return apiError{http.StatusConflict, "Работа уже оценена. Заменить файл больше нельзя."}
+	}
+	if err != nil {
+		return err
+	}
+	writeID(w, http.StatusCreated, id)
+	return nil
+}
+
+func (a *app) gradeSubmission(w http.ResponseWriter, r apiRequest) error {
+	ctx := r.Context()
+	var maxScore int
+	err := a.db.QueryRowContext(ctx, `
+		SELECT a.max_score FROM submissions s JOIN assignments a ON a.id = s.assignment_id WHERE s.id = ?
+	`, r.PathValue("id")).Scan(&maxScore)
+	if errors.Is(err, sql.ErrNoRows) {
+		return apiError{http.StatusNotFound, "Работа недоступна."}
+	}
+	if err != nil {
+		return err
+	}
+	score, err := integerField(r.fields["score"], "Оценка", 0, maxScore)
+	if err != nil {
+		return err
+	}
+	feedback, err := textField(r.fields["feedback"], "Комментарий", 4000, true)
+	if err != nil {
+		return err
+	}
+	if _, err := a.db.ExecContext(ctx, `
+		UPDATE submissions SET score = ?, feedback = ?, graded_at = ? WHERE id = ?
+	`, score, feedback, time.Now().UTC().Format(isoDate), r.PathValue("id")); err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, struct {
+		Score    int    `json:"score"`
+		Feedback string `json:"feedback"`
+	}{score, feedback})
+	return nil
+}
+
+func (a *app) createMaterial(w http.ResponseWriter, r apiRequest) error {
+	file, fields, err := readUpload(w, r.Request)
+	if err != nil {
+		return err
+	}
+	title, err := textField(fields["title"], "Название", 120, false)
+	if err != nil {
+		return err
+	}
+	description, err := textField(fields["description"], "Описание", 800, true)
+	if err != nil {
+		return err
+	}
+	result, err := a.db.ExecContext(r.Context(), `
+		INSERT INTO materials (title, description, file_name, file, created_at) VALUES (?, ?, ?, ?, ?)
+	`, title, description, file.name, file.contents, time.Now().UTC().Format(isoDate))
+	return created(w, result, err)
+}
+
+func (a *app) submissionFile(w http.ResponseWriter, r apiRequest) error {
+	row := a.db.QueryRowContext(r.Context(), `
+		SELECT file_name, file FROM submissions WHERE id = ? AND (? = 'teacher' OR student_id = ?)
+	`, r.PathValue("id"), r.user.Role, r.user.ID)
+	return download(w, r, row)
+}
+
+func (a *app) materialFile(w http.ResponseWriter, r apiRequest) error {
+	row := a.db.QueryRowContext(r.Context(), "SELECT file_name, file FROM materials WHERE id = ?", r.PathValue("id"))
+	return download(w, r, row)
+}
+
+func download(w http.ResponseWriter, r apiRequest, row *sql.Row) error {
+	var name string
+	var contents []byte
+	if err := row.Scan(&name, &contents); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return apiError{http.StatusNotFound, "Файл недоступен."}
+		}
+		return err
+	}
+	disposition := mime.FormatMediaType("attachment", map[string]string{"filename": name})
+	// Use the conventional UTF-8 spelling in the extended filename parameter.
+	disposition = strings.Replace(disposition, "filename*=utf-8''", "filename*=UTF-8''", 1)
+	w.Header().Set("Content-Disposition", disposition)
+	w.Header().Set("Content-Type", "application/octet-stream")
+	w.Header().Set("Content-Length", strconv.Itoa(len(contents)))
+	w.WriteHeader(http.StatusOK)
+	if r.Method != http.MethodHead {
+		_, _ = w.Write(contents)
+	}
+	return nil
+}
+
+func (a *app) saveLesson(w http.ResponseWriter, r apiRequest) error {
+	platform, _ := r.fields["platform"].(string)
+	if platform != "zoom" && platform != "teams" {
+		return apiError{http.StatusBadRequest, "Выберите Zoom или Microsoft Teams."}
+	}
+	title, err := textField(r.fields["title"], "Название", 120, false)
+	if err != nil {
+		return err
+	}
+	description, err := textField(r.fields["description"], "Описание", 1500, true)
+	if err != nil {
+		return err
+	}
+	startsAt, err := dateField(r.fields["startsAt"], "Начало урока")
+	if err != nil {
+		return err
+	}
+	duration, err := integerField(r.fields["duration"], "Длительность", 5, 480)
+	if err != nil {
+		return err
+	}
+	url, err := meetingURL(r.fields["url"], platform)
+	if err != nil {
+		return err
+	}
+	ctx := r.Context()
+	if r.Method == http.MethodPut {
+		var id int64
+		err := a.db.QueryRowContext(ctx, `
+			UPDATE lessons SET title = ?, description = ?, platform = ?, starts_at = ?, duration = ?, url = ?
+			WHERE id = ? RETURNING id
+		`, title, description, platform, startsAt, duration, url, r.PathValue("id")).Scan(&id)
+		if errors.Is(err, sql.ErrNoRows) {
+			return apiError{http.StatusNotFound, "Урок недоступен."}
+		}
+		if err != nil {
+			return err
+		}
+		writeID(w, http.StatusOK, id)
+		return nil
+	}
+	result, err := a.db.ExecContext(ctx, `
+		INSERT INTO lessons (title, description, platform, starts_at, duration, url) VALUES (?, ?, ?, ?, ?, ?)
+	`, title, description, platform, startsAt, duration, url)
+	return created(w, result, err)
+}
+
+func created(w http.ResponseWriter, result sql.Result, err error) error {
+	if err != nil {
+		return err
+	}
+	id, err := result.LastInsertId()
+	if err != nil {
+		return err
+	}
+	writeID(w, http.StatusCreated, id)
+	return nil
+}
