@@ -41,18 +41,24 @@ export function routeFromLocation() {
 
 export function assignmentState(assignment) {
   if (assignment.submission?.score != null) return 'graded';
+  if (assignment.submission?.returned) return 'revision';
   if (assignment.submission) return 'submitted';
   return Date.parse(assignment.dueAt) < Date.now() ? 'overdue' : 'open';
 }
 
 export function sortAssignments(items) {
-  const order = { open: 0, overdue: 1, submitted: 2, graded: 3 };
+  const order = { revision: -1, open: 0, overdue: 1, submitted: 2, graded: 3 };
   return [...items].sort((first, second) => {
     const firstStatus = order[assignmentState(first)];
     const secondStatus = order[assignmentState(second)];
     const dueDifference = Date.parse(first.dueAt) - Date.parse(second.dueAt);
     return firstStatus - secondStatus || (firstStatus < 2 ? dueDifference : -dueDifference);
   });
+}
+
+export function reviewedAssignments(items) {
+  return items.filter(item => item.submission?.gradedAt)
+    .sort((a, b) => Date.parse(b.submission.gradedAt) - Date.parse(a.submission.gradedAt));
 }
 
 export function gradedAssignments(items) {

@@ -12,13 +12,14 @@ export { Sidebar, Topbar, MobileNav } from './shell.jsx';
 
 const stateInfo = {
   open: ['К выполнению', 'warm'],
+  revision: ['Нужна доработка', 'warm'],
   submitted: ['На проверке', 'blue'],
   graded: ['Проверено', 'green'],
   overdue: ['Просрочено', 'red'],
 };
 
 const assignmentFilters = [
-  ['all', 'Все'], ['open', 'К выполнению'], ['submitted', 'На проверке'], ['graded', 'Проверено'],
+  ['all', 'Все'], ['open', 'К выполнению'], ['revision', 'На доработке'], ['submitted', 'На проверке'], ['graded', 'Проверено'],
 ];
 const lessonFilters = [['upcoming', 'Предстоящие'], ['past', 'Прошедшие']];
 const reviewFilters = [['pending', 'На проверке'], ['graded', 'Проверено']];
@@ -82,7 +83,7 @@ function Heading({ title, subtitle, trailing }) {
 }
 
 function AssignmentRow({ item, teacher, open }) {
-  const tones = { open: 'rose', overdue: 'rose', submitted: 'blue', graded: 'green' };
+  const tones = { revision: 'rose', open: 'rose', overdue: 'rose', submitted: 'blue', graded: 'green' };
   return (
     <li>
       <button className="row assignment-row" type="button" onClick={(event) => open('assignment', item.id, event)}>

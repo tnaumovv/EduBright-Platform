@@ -4,6 +4,6 @@ export function nearestLesson(lessons, now) {
 }
 
 export function waitingSubmissions(submissions) {
-  return submissions.filter(work => work.score == null)
+  return submissions.filter(work => work.score == null && !work.returned)
     .sort((a, b) => Date.parse(a.submittedAt) - Date.parse(b.submittedAt) || a.id - b.id);
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { gradedAssignments, request, shortDay, time } from './classroom.js';
+import { reviewedAssignments, request, shortDay, time } from './classroom.js';
 import { Icon } from './icons.jsx';
 import { olderBookIds, recentBook, recentBookKey, savedPage } from './reading-progress.js';
 import { studentAgenda } from './student-agenda.js';
@@ -32,7 +32,7 @@ function nextAction({join, task}, book, now) {
   if (task) return {
     label: 'Домашнее задание', title: task.title,
     detail: `${Date.parse(task.dueAt) < now ? 'Срок прошёл' : 'Сдать до'} · ${shortDay(task.dueAt)}, ${time(task.dueAt)}`,
-    action: 'Сдать задание', taskId: task.id, icon: 'assignment',
+    action: task.submission?.returned ? 'Исправить работу' : 'Сдать задание', taskId: task.id, icon: 'assignment',
   };
   if (book) return { label: 'Продолжить чтение', title: book.title, detail: `Закладка · страница ${book.page + 1}`,
     action: 'Продолжить книгу', href: `#books/${book.id}`, icon: 'book' };
@@ -51,7 +51,7 @@ export function StudentHome({ data, open }) {
   const book = useRecentBook(data.user.id);
   const agenda = studentAgenda(data, now);
   const next = nextAction(agenda, book, now);
-  const comments = gradedAssignments(data.assignments).filter(({submission}) => !submission.feedbackRead && submission.feedback?.trim());
+  const comments = reviewedAssignments(data.assignments).filter(({submission}) => !submission.feedbackRead && submission.feedback?.trim());
   return <div className="student-home">
     <header className="page-heading"><div><h1 className="page-title">Привет, {data.user.firstName}!</h1>
       <p className="page-subtitle">Китайский язык · {data.enrollment.mode === 'group' ? data.enrollment.groupName : 'HSK 1 · Индивидуальные занятия'}</p></div></header>
@@ -71,7 +71,7 @@ export function StudentHome({ data, open }) {
       </section>
       <section className="panel widget"><div className="section-head"><h2 className="panel-title">Новые комментарии преподавателя</h2></div>
         {comments.length ? comments.map(item => <button className="home-feedback" key={item.id} type="button" onClick={event => open('feedback', item.id, event)}>
-          <small>{shortDay(item.submission.gradedAt)} · {item.submission.score} из {item.maxScore}</small><strong>{item.title}</strong>
+          <small>{shortDay(item.submission.gradedAt)} · {item.submission.returned ? 'Нужна доработка' : `${item.submission.score} из ${item.maxScore}`}</small><strong>{item.title}</strong>
           <span>{item.submission.feedback}</span></button>) : <p className="widget-empty">Новых комментариев пока нет.</p>}
         <a className="text-link" href="#grades">Все оценки <Icon name="chevron" size={14}/></a>
       </section>

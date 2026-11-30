@@ -7,7 +7,7 @@ export function studentAgenda(data, now) {
   const lessons = data.lessons.filter(lesson => Date.parse(lesson.startsAt) + lesson.duration * minute > now)
     .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
   const join = lessons.find(lesson => lesson.url && Date.parse(lesson.startsAt) <= now + 15 * minute);
-  const pending = data.assignments.filter(task => !task.submission)
+  const pending = data.assignments.filter(task => !task.submission || task.submission.returned)
     .sort((a, b) => Date.parse(a.dueAt) - Date.parse(b.dueAt));
   const today = schoolDay(now);
   const end = schoolDay(now + 6 * 86400000);
