@@ -18,6 +18,9 @@ CREATE TABLE IF NOT EXISTS users (
 	id INTEGER PRIMARY KEY, role TEXT NOT NULL UNIQUE CHECK (role IN ('student', 'teacher')),
 	name TEXT NOT NULL, initials TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS feedback_reads (
+ submission_id INTEGER PRIMARY KEY REFERENCES submissions(id), graded_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS lesson_tasks (
  lesson_id INTEGER PRIMARY KEY REFERENCES lessons(id), assignment_id INTEGER NOT NULL REFERENCES assignments(id)
 );

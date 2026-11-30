@@ -238,3 +238,15 @@ func created(w http.ResponseWriter, result sql.Result, err error) error {
 	writeID(w, http.StatusCreated, id)
 	return nil
 }
+
+func (a *app) markFeedbackRead(w http.ResponseWriter, r apiRequest) error {
+	version, _ := r.fields["gradedAt"].(string)
+	_, err := a.db.ExecContext(r.Context(), `INSERT INTO feedback_reads(submission_id,graded_at)
+ SELECT id,graded_at FROM submissions WHERE id=? AND student_id=? AND graded_at=?
+ ON CONFLICT(submission_id) DO UPDATE SET graded_at=excluded.graded_at`, r.PathValue("id"), r.user.ID, version)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, true)
+	return nil
+}

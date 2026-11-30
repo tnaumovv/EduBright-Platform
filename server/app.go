@@ -75,6 +75,7 @@ func newApp(dataPath, frontend string) (*app, error) {
 	a.route("POST /api/assignments", roleTeacher, a.createAssignment)
 	a.route("POST /api/assignments/{id}/submit", roleStudent, a.submitAssignment)
 	a.route("GET /api/submissions/{id}/file", roleAny, a.submissionFile)
+	a.route("PUT /api/submissions/{id}/feedback-read", roleStudent, a.markFeedbackRead)
 	a.route("POST /api/submissions/{id}/grade", roleTeacher, a.gradeSubmission)
 	a.route("POST /api/materials", roleTeacher, a.createMaterial)
 	a.route("GET /api/materials/{id}/file", roleAny, a.materialFile)

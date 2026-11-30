@@ -42,7 +42,7 @@ export function MobileNav({ route, onMenu, menuButton, menuOpen = false }) {
 export function Topbar({ data, route, open }) {
   const teacher = isTeacher(data);
   const hasNotice = teacher ? data.submissions.some((item) => item.score == null)
-    : data.assignments.some((item) => item.submission?.score != null);
+    : data.assignments.some((item) => item.submission?.score != null && !item.submission.feedbackRead);
   const nav = teacher ? teacherNav : studentNav;
   const title = nav.find(([id]) => id === route.split('/')[0])?.[2] ?? 'Обзор';
   return (

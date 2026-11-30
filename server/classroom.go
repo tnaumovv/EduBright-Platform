@@ -17,6 +17,7 @@ type assignment struct {
 }
 
 type submission struct {
+	FeedbackRead bool    `json:"feedbackRead"`
 	ID           int64   `json:"id"`
 	AssignmentID int64   `json:"assignmentId"`
 	FileName     string  `json:"fileName"`
@@ -78,12 +79,12 @@ func (a *app) classroom(w http.ResponseWriter, r apiRequest) error {
 	isTeacher := r.user.Role == roleTeacher
 	submissions, err := queryList(ctx, tx, `
 		SELECT s.id, s.assignment_id, s.file_name, s.comment, s.submitted_at,
-			s.score, s.feedback, s.graded_at, u.name
+			s.score, s.feedback, s.graded_at, u.name, EXISTS(SELECT 1 FROM feedback_reads f WHERE f.submission_id=s.id AND f.graded_at=s.graded_at)
 		FROM submissions s JOIN users u ON s.student_id = u.id
 		WHERE (? = 1 OR s.student_id = ?) ORDER BY s.submitted_at DESC
 	`, func(row *sql.Rows, s *submission) error {
 		return row.Scan(&s.ID, &s.AssignmentID, &s.FileName, &s.Comment, &s.SubmittedAt,
-			&s.Score, &s.Feedback, &s.GradedAt, &s.StudentName)
+			&s.Score, &s.Feedback, &s.GradedAt, &s.StudentName, &s.FeedbackRead)
 	}, isTeacher, r.user.ID)
 	if err != nil {
 		return err

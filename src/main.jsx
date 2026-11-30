@@ -128,6 +128,14 @@ function App() {
     activeDialog.current = next;
     setRoleError('');
     setDialog(next);
+    if (kind === 'notifications') void refreshClassroom();
+    if (kind === 'feedback') {
+      const work = data.assignments.find(item => item.id === id)?.submission;
+      if (work && !work.feedbackRead) {
+        request(`/submissions/${work.id}/feedback-read`, { gradedAt: work.gradedAt }, 'PUT')
+          .then(() => refreshClassroom()).catch(() => showToast('Не удалось отметить уведомление прочитанным.'));
+      }
+    }
     if (menuOpen) {
       focusOrigin.current = menuButton.current;
       setMenuOpen(false);

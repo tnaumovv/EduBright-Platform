@@ -347,11 +347,11 @@ function Notifications({ data, open }) {
         const assignment = teacher ? data.assignments.find((entry) => entry.id === item.assignmentId) : item;
         return (
           <button className="search-result" type="button" key={item.id}
-            onClick={(event) => open(teacher ? 'grade-form' : 'assignment', item.id, event)}>
+            onClick={(event) => open(teacher ? 'grade-form' : 'feedback', item.id, event)}>
             <Tile symbol={teacher ? 'review' : 'grade'} tone={teacher ? 'blue' : 'green'} />
             <span className="row-copy">
               <strong>{assignment.title}</strong>
-              <small>{teacher ? `${item.studentName} · ${day(item.submittedAt)}` : `Работа проверена · ${day(item.submission.gradedAt)}`}</small>
+              <small>{teacher ? `${item.studentName} · ${day(item.submittedAt)}` : `${item.submission.feedbackRead ? 'Просмотрено' : 'Новое'} · ${day(item.submission.gradedAt)}`}</small>
             </span>
             <Icon name="chevron" size={18} />
           </button>
@@ -411,6 +411,18 @@ function dialogParts(dialog, data, actions) {
   const { kind, id } = dialog;
   const teacher = isTeacher(data);
   switch (kind) {
+    case 'feedback': {
+      const assignment = data.assignments.find(item => item.id === id);
+      const work = assignment?.submission;
+      if (teacher || work?.score == null) break;
+      return [assignment.title, 'Результат проверки', <>
+        <GradePoints score={work.score} maxScore={assignment.maxScore} />
+        <div className="notice"><strong>Комментарий преподавателя</strong>
+          <p>{work.feedback || 'Преподаватель выставил балл без комментария.'}</p></div>
+        <AttachedFile submission={work} />
+        <Button onClick={event => actions.open('assignment', id, event)}>Открыть задание</Button>
+      </>];
+    }
     case 'assignment': {
       const assignment = data.assignments.find((item) => item.id === id);
       if (!assignment) break;
