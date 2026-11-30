@@ -40,15 +40,18 @@ func (a *app) pronounce(w http.ResponseWriter, r apiRequest) error {
 	defer os.RemoveAll(dir)
 	name := filepath.Join(dir, "word.wav")
 	kind := "audio/wav"
-	var cmd *exec.Cmd
-	if runtime.GOOS == "darwin" {
+	rendered := false
+	python := filepath.Join(".data", "voice-env", "bin", "python")
+	if _, err := os.Stat(python); err == nil {
+		rendered = exec.CommandContext(ctx, python, "scripts/reader_voice.py", word, name).Run() == nil
+	}
+	if !rendered && runtime.GOOS == "darwin" {
 		name = filepath.Join(dir, "word.m4a")
 		kind = "audio/mp4"
-		cmd = exec.CommandContext(ctx, "/usr/bin/say", "-v", "Tingting", "--file-format=m4af", "--data-format=aac", "-o", name, word)
-	} else {
-		cmd = exec.CommandContext(ctx, "espeak-ng", "-v", "cmn", "-s", "145", "-w", name, word)
+		cmd := exec.CommandContext(ctx, "/usr/bin/say", "-v", "Tingting", "--file-format=m4af", "--data-format=aac", "-o", name, word)
+		rendered = cmd.Run() == nil
 	}
-	if err := cmd.Run(); err != nil {
+	if !rendered {
 		return apiError{503, "На сервере недоступен китайский голос. Установите китайский голос на устройстве и повторите."}
 	}
 	audio, err := os.Open(name)

@@ -185,29 +185,27 @@ function Listen({ word }) {
       setMessage(problem);
       setPlaying(false);
     };
-    function playRecording() {
-      if (attempt.current !== current) return;
-      const player = new Audio(`/api/pronunciation?word=${encodeURIComponent(word)}`);
-      audio.current = player;
-      const failed = () => finish('Озвучивание недоступно. Попробуйте ещё раз или добавьте китайский голос в настройках устройства.');
-      player.onended = () => finish();
-      player.onerror = failed;
-      player.play().catch(failed);
+    const player = new Audio(`/api/pronunciation?voice=baker&word=${encodeURIComponent(word)}`);
+    audio.current = player;
+    let fallbackStarted = false;
+    function playDeviceVoice() {
+      if (current !== attempt.current || fallbackStarted) return;
+      fallbackStarted = true;
+      const voices = (synth?.getVoices() || []).filter(({ lang }) => /^(cmn|zh(?:[-_](?:CN|SG|Hans|TW|Hant))?)(?:$|[-_])/i.test(lang));
+      const voice = voices.find(({ name }) => /xiaoxiao|xiaoyi|晓晓|晓伊|ting.?ting|婷婷|meijia|美佳|hsiao.?chen/i.test(name));
+      const failed = () => finish('Не удалось воспроизвести слово. Попробуйте ещё раз.');
+      if (!voice || !window.SpeechSynthesisUtterance) { failed(); return; }
+      const utterance = new SpeechSynthesisUtterance(word);
+      utterance.voice = voice;
+      utterance.lang = voice.lang;
+      utterance.rate = 0.94;
+      utterance.onend = () => finish();
+      utterance.onerror = failed;
+      try { synth.speak(utterance); } catch { failed(); }
     }
-    const voices = synth?.getVoices() || [];
-    const voice = voices.find(({ lang }) => /^(cmn(?:[-_]|$)|zh$|zh[-_](?:CN|SG|Hans|cmn)(?:[-_]|$))/i.test(lang))
-      || voices.find(({ lang }) => /^zh[-_](?:TW|Hant[-_]TW)$/i.test(lang));
-    if (!voice || !window.SpeechSynthesisUtterance) { playRecording(); return; }
-    const utterance = new SpeechSynthesisUtterance(word);
-    utterance.voice = voice;
-    utterance.lang = voice.lang;
-    utterance.rate = 0.83;
-    utterance.onend = () => finish();
-    utterance.onerror = (event) => {
-      if (event.error === 'canceled' || event.error === 'interrupted') finish();
-      else playRecording();
-    };
-    try { synth.speak(utterance); } catch { playRecording(); }
+    player.onended = () => finish();
+    player.onerror = playDeviceVoice;
+    player.play().catch(playDeviceVoice);
   }
   return <div className="rd-audio"><button className="rd-text-button" type="button" onClick={play}>
     <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m3 9 4 0 5-5v16l-5-5H3zM15.5 8.5a5 5 0 0 1 0 7m3-10a9 9 0 0 1 0 13"/></svg>

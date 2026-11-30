@@ -42,7 +42,17 @@ flowchart LR
 
 React обращается к API с того же адреса. Сервер определяет роль по сессионной cookie и проверяет, кому доступна операция. Работа связывается с заданием и учеником. До проверки файл можно заменить. Оценка и комментарий записываются в работу и доступны ученику сразу после обновления данных.
 
-Сервер слушает только loopback-адрес. По умолчанию он хранит базу в `.data/edubright.sqlite` и отдаёт сборку из `dist/`. Озвучивание использует китайский голос устройства. Для серверного воспроизведения на Linux установите espeak-ng с голосом cmn, на macOS используется системный голос Tingting. Словарная база и частоты разбиения на слова встроены в Go-сервер. Авторы и лицензии перечислены в [сведениях о словаре](public/dictionary-sources.html).
+Сервер слушает только loopback-адрес. По умолчанию он хранит базу в `.data/edubright.sqlite` и отдаёт сборку из `dist/`. В локальном демо слова читает женский нейросетевой голос путунхуа Matcha/Baker. Модель и вокодер хранятся в `.data/voice`. Чтобы установить их на другом компьютере, из корня проекта выполните:
+
+```sh
+python3 -m venv .data/voice-env
+.data/voice-env/bin/pip install sherpa-onnx==2.0.3 numpy
+mkdir -p .data/voice
+curl -fL https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/matcha-icefall-zh-baker.tar.bz2 | tar -xj -C .data/voice
+curl -fL https://github.com/k2-fsa/sherpa-onnx/releases/download/vocoder-models/vocos-22khz-univ.onnx -o .data/voice/vocos-22khz-univ.onnx
+```
+
+Исходный речевой датасет Baker предназначен для некоммерческого использования. Без локальной модели сервер macOS использует Tingting, а браузер при необходимости ищет установленный женский голос китайского языка. Словарная база и частоты разбиения на слова встроены в Go-сервер. Авторы и лицензии перечислены в [сведениях о словаре](public/dictionary-sources.html).
 
 Параметры запуска задаются через `PORT`, `DATABASE_PATH` и `FRONTEND_DIR`.
 
