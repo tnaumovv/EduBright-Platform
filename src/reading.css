@@ -187,3 +187,4 @@ html[data-theme="dark"] .rd-paper { --print:#eee2c7; --caption:#d7c7a7; --rule:#
   .rd-cover-print { height:69px; }
   .rd-cover-title,.rd-cover-title.is-chinese { font-size:17px; }
 }
+.rd-passage button.rd-bookmark { background:#f2d18a; color:#322513; box-shadow:inset 0 -2px #ae7630; }

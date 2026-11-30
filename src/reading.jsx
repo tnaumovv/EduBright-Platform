@@ -215,17 +215,17 @@ function Listen({ word }) {
     {message ? 'Попробовать снова' : playing ? 'Слушать ещё раз' : 'Прослушать'}</button>{message && <p role="status">{message}</p>}</div>;
 }
 
-function WordCard({ entry, saved, onSaved }) {
+function WordCard({ entry, saved, source, onSaved }) {
   const [translation, setTranslation] = useState(entry.translation || '');
   const [pinyin, setPinyin] = useState(entry.pinyin || '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   async function save(event) {
     event.preventDefault();
-    if (busy || saved || !translation.trim()) return;
+    if (busy || (saved && (!source || entry.source)) || !translation.trim()) return;
     setError(''); setBusy(true);
     try {
-      const record = { word: entry.word, pinyin: pinyin.trim(), translation: translation.trim(), synonyms: entry.synonyms || [] };
+      const record = { source, word: entry.word, pinyin: pinyin.trim(), translation: translation.trim(), synonyms: entry.synonyms || [] };
       const savedRecord = await request('/vocabulary', record);
       onSaved(savedRecord);
     } catch (issue) { setError(issue.message); }
@@ -241,23 +241,28 @@ function WordCard({ entry, saved, onSaved }) {
       <input value={pinyin} maxLength={200} onChange={(event) => setPinyin(event.target.value)} /></label>}
     {!!entry.synonyms?.length && <div className="rd-definition"><small>Синонимы</small><p>{entry.synonyms.join(' · ')}</p></div>}
     {error && <p className="form-error" role="alert">{error}</p>}
-    <div className="dialog-actions">{saved ? <span className="rd-saved" role="status"><Icon name="check" size={17} /> В вашем словаре</span> :
-      <Button kind="primary" symbol="plus" type="submit" disabled={busy || !translation.trim()}>{busy ? 'Сохраняем…' : 'Добавить в словарь'}</Button>}</div>
+    <div className="dialog-actions">{saved && (!source || entry.source) ? <span className="rd-saved" role="status"><Icon name="check" size={17} /> В вашем словаре</span> :
+      <Button kind="primary" symbol="plus" type="submit" disabled={busy || !translation.trim()}>{busy ? 'Сохраняем…' : saved ? 'Сохранить место в книге' : 'Добавить в словарь'}</Button>}</div>
   </form>;
 }
 
-function Lookup({ word, dismiss, savedEntry, onSaved }) {
+function Lookup({ word, source, dismiss, savedEntry, onSaved }) {
   const found = useResource(`/words?word=${encodeURIComponent(word)}`);
   const entry = savedEntry || found.value;
   return <ReaderDialog wordStyle title="Карточка слова" description="Перевод и произношение" dismiss={dismiss}>
-    {entry ? <WordCard entry={entry} saved={!!savedEntry} onSaved={onSaved} /> : <LoadState resource={found} />}
+    {entry ? <WordCard entry={entry} source={source} saved={!!savedEntry} onSaved={onSaved} /> : <LoadState resource={found} />}
   </ReaderDialog>;
 }
 
-function paginate(text) {
+function paginate(text, origin = 0) {
   if (text.includes('\f')) {
-    const scenes = text.split('\f').filter((scene) => scene.trim());
-    return scenes.length ? scenes.flatMap(paginate) : [''];
+    const pages = [];
+    let offset = origin;
+    for (const scene of text.split('\f')) {
+      if (scene.trim()) pages.push(...paginate(scene, offset));
+      offset += scene.length + 1;
+    }
+    return pages.length ? pages : [{ text: '', start: origin }];
   }
   const pages = [];
   let start = 0;
@@ -272,13 +277,14 @@ function paginate(text) {
       if (lastBreak >= 0) end = lastBreak;
       else if (/[\uD800-\uDBFF]/.test(text[end - 1])) end--;
     }
-    pages.push(text.slice(start, end));
+    pages.push({ text: text.slice(start, end), start: origin + start });
     start = end;
   }
-  return pages.length ? pages : [''];
+  return pages.length ? pages : [{ text: '', start: origin }];
 }
 
-function ReadingPage({ text, lookup }) {
+function ReadingPage({ text, start, anchor, lookup }) {
+  const activeWord = useRef(null);
   const fallback = useMemo(() => segmenter ? Array.from(segmenter.segment(text), ({ segment }) => segment) : Array.from(text), [text]);
   const [segmented, setSegmented] = useState(null);
   useEffect(() => {
@@ -290,9 +296,19 @@ function ReadingPage({ text, lookup }) {
     return () => { current = false; };
   }, [text]);
   const pieces = segmented?.text === text ? segmented.tokens : fallback;
+  useEffect(() => {
+    activeWord.current?.scrollIntoView({ block: 'center' });
+  }, [anchor, pieces]);
+  let offset = start;
   return <div className="rd-passage" lang="zh">
-    {pieces.map((value, index) => han.test(value) ?
-      <button key={index} type="button" onClick={() => lookup(value)}>{value}</button> : <Fragment key={index}>{value}</Fragment>)}
+    {pieces.map(value => {
+      const pos = offset;
+      offset += value.length;
+      if (!han.test(value)) return <Fragment key={pos}>{value}</Fragment>;
+      const active = anchor != null && anchor >= pos && anchor < offset;
+      return <button key={pos} ref={active ? activeWord : null} className={active ? 'rd-bookmark' : undefined}
+        type="button" onClick={() => lookup(value, pos)}>{value}</button>;
+    })}
   </div>;
 }
 
@@ -301,10 +317,14 @@ function readPage(key) {
   catch { return 0; }
 }
 
-function BookText({ book, userId }) {
+function BookText({ book, userId, anchor }) {
   const pages = useMemo(() => paginate(book.text), [book.text]);
   const key = `edubright.reading.${userId}.${book.id}`;
-  const [page, setPage] = useState(() => Math.min(pages.length - 1, readPage(key)));
+  const [page, setPage] = useState(() => {
+    const marked = pages.findIndex(p => anchor != null && anchor >= p.start && anchor < p.start + p.text.length);
+    return marked >= 0 ? marked : Math.min(pages.length - 1, readPage(key));
+  });
+  const [position, setPosition] = useState(0);
   const [word, setWord] = useState('');
   const vocabulary = useResource('/vocabulary');
   const [justSaved, setJustSaved] = useState({});
@@ -320,23 +340,23 @@ function BookText({ book, userId }) {
     <article className="rd-paper" aria-label="Текст книги" ref={top} tabIndex={-1}>
       <header><span><Icon name="library" size={17} /> Страница {page + 1} из {pages.length}</span>
         <span>Нажмите на слово, чтобы открыть перевод.</span></header>
-      <ReadingPage text={pages[page]} lookup={setWord} />
+      <ReadingPage {...pages[page]} anchor={anchor} lookup={(value, offset) => { setWord(value); setPosition(offset); }} />
       <div className="rd-folio" aria-hidden="true"><i />{page + 1}<i /></div>
       <footer><Button disabled={page === 0} onClick={() => turn(page - 1)}>Назад</Button>
         <span aria-live="polite">{page + 1} / {pages.length}</span>
         <Button disabled={page >= pages.length - 1} onClick={() => turn(page + 1)}>Дальше <Icon name="arrow" size={15} /></Button></footer>
       <a className="rd-exit-bottom" href="#books">Вернуться в библиотеку</a>
     </article>
-    {word && <Lookup key={word} word={word} dismiss={() => setWord('')}
+    {word && <Lookup key={word} word={word} source={{ bookId: book.id, offset: position }} dismiss={() => setWord('')}
       savedEntry={justSaved[word] || vocabulary.value?.find((entry) => entry.word === word)}
       onSaved={(entry) => setJustSaved((previous) => ({ ...previous, [entry.word]: entry }))} />}
   </>;
 }
 
-function Reader({ id, userId }) {
+function Reader({ id, userId, anchor }) {
   const book = useResource(`/books/${id}`);
   return <div className="rd-area"><a className="rd-back" href="#books"><Icon name="arrow" size={16} /> Выйти из книги</a>
-    {book.error || !book.value ? <LoadState resource={book} /> : <BookText book={book.value} userId={userId} />}</div>;
+    {book.error || !book.value ? <LoadState resource={book} /> : <BookText book={book.value} userId={userId} anchor={anchor} />}</div>;
 }
 
 function shuffled(entries) {
@@ -512,6 +532,6 @@ export function ReadingArea({ route, data }) {
   const page = route.replace(/^#/, '');
   const userId = data.user.id ?? data.user.role;
   if (page === 'vocabulary') return <Dictionary key={userId} />;
-  const match = /^books\/(\d+)$/.exec(page);
-  return match ? <Reader key={`${userId}:${match[1]}`} id={match[1]} userId={userId} /> : <Catalog key={userId} />;
+  const match = /^books\/(\d+)(?:\/at\/(\d+))?$/.exec(page);
+  return match ? <Reader key={`${userId}:${page}`} id={match[1]} anchor={match[2] === undefined ? null : Number(match[2])} userId={userId} /> : <Catalog key={userId} />;
 }

@@ -36,7 +36,7 @@ export const isUpcoming = (lesson) => Date.parse(lesson.startsAt) + lesson.durat
 
 export function routeFromLocation() {
   const hash = window.location.hash.slice(1);
-  return /^books\/[1-9]\d*$/.test(hash) || studentNav.some(([id]) => id === hash) ? hash : 'overview';
+  return /^books\/[1-9]\d*(?:\/at\/\d+)?$/.test(hash) || studentNav.some(([id]) => id === hash) ? hash : 'overview';
 }
 
 export function assignmentState(assignment) {
