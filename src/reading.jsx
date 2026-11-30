@@ -215,6 +215,17 @@ function Listen({ word }) {
     {message ? 'Попробовать снова' : playing ? 'Слушать ещё раз' : 'Прослушать'}</button>{message && <p role="status">{message}</p>}</div>;
 }
 
+function BookSource({ source }) {
+  if (!source) return null;
+  return <aside className="rd-context" aria-label="Пример из книги">
+    <small>{source.title}</small>
+    <blockquote lang="zh">{source.sentence}</blockquote>
+    <a href={`#books/${source.bookId}/at/${source.offset}`} target="_blank" rel="noopener">
+      Открыть место в книге <span className="sr-only">(в новой вкладке)</span>↗
+    </a>
+  </aside>;
+}
+
 function WordCard({ entry, saved, source, onSaved }) {
   const [translation, setTranslation] = useState(entry.translation || '');
   const [pinyin, setPinyin] = useState(entry.pinyin || '');
@@ -239,6 +250,7 @@ function WordCard({ entry, saved, source, onSaved }) {
     </>}
     {!entry.pinyin && !saved && <label className="field"><span>Пиньинь (по желанию)</span>
       <input value={pinyin} maxLength={200} onChange={(event) => setPinyin(event.target.value)} /></label>}
+    <BookSource source={entry.source} />
     {!!entry.synonyms?.length && <div className="rd-definition"><small>Синонимы</small><p>{entry.synonyms.join(' · ')}</p></div>}
     {error && <p className="form-error" role="alert">{error}</p>}
     <div className="dialog-actions">{saved && (!source || entry.source) ? <span className="rd-saved" role="status"><Icon name="check" size={17} /> В вашем словаре</span> :
@@ -386,6 +398,7 @@ function TranslationChoices({ word, translations, advance, last, busy }) {
         onClick={() => setAnswer(text)}>{text}</button>)}
     </div>
     {answer !== null && <>
+      <BookSource source={word.source} />
       <p className={matches ? 'rd-saved' : 'rd-answer'} role="status">{matches ? 'Верно!' : <>Правильный перевод — {word.translation}</>}</p>
       <div className="dialog-actions"><Button kind="primary" disabled={busy} onClick={() => advance(matches)}>
         {last ? 'Завершить' : 'Следующее слово'}</Button></div>
@@ -426,6 +439,7 @@ function Practice({ mode, words, translations, dismiss, mark }) {
         <strong className={showChinese ? 'rd-hanzi' : 'rd-prompt'} lang={showChinese ? 'zh' : 'ru'}>{showChinese ? word.word : word.translation}</strong>
         {cards && reveal && <><span>{word.pinyin}</span><b>{word.translation}</b><Listen key={word.word} word={word.word} /></>}
       </div>
+      {reveal && <BookSource source={word.source} />}
       {choice && <TranslationChoices key={word.word} word={word} translations={translations} advance={advance} last={index === deck.length - 1} busy={busy} />}
       {cards && <div className="rd-practice-actions">{reveal ? <>
         <Button disabled={busy} onClick={() => advance(false)}>Повторить позже</Button><Button kind="primary" disabled={busy} onClick={() => advance(true)}>Знаю</Button>
