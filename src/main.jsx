@@ -1,4 +1,7 @@
+import { AccountPage } from "./accounts";
+import { MotionConfig } from "motion/react";
 import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import * as Dialog from '@radix-ui/react-dialog';
 import { isTeacher, request, routeFromLocation, studentNav, teacherNav } from './classroom.js';
@@ -7,6 +10,8 @@ import { Icon } from './icons.jsx';
 import { ReadingArea } from './reading.jsx';
 import { Button, MobileNav, RouteView, Sidebar, Topbar } from './views.jsx';
 import './styles.css';
+import './dashboard.css';
+import './header.css';
 
 const defaultFilters = { assignments: 'all', lessons: 'upcoming', grades: 'pending' };
 
@@ -101,6 +106,7 @@ function App() {
       setRefreshError('');
       setFilters(defaultFilters);
       if (role === 'teacher' && ['achievements', 'progress'].includes(routeFromLocation())) window.location.hash = 'overview';
+      if (role === 'student' && ['groups', 'students'].includes(routeFromLocation())) window.location.hash = 'overview';
       setMenuOpen(false);
       closeDialog();
       showToast(role === 'teacher' ? 'Открыт кабинет преподавателя.' : 'Открыт кабинет ученика.');
@@ -121,14 +127,13 @@ function App() {
     }
   }
 
-  function openDialog(kind, id, event) {
+  function openDialog(kind, id, event, initialAudience) {
     if (operation.current === 'mutation' || operation.current === 'role') return;
     if (!activeDialog.current) focusOrigin.current = event?.currentTarget ?? document.activeElement;
-    const next = { kind, id };
+    const next = { kind, id, initialAudience };
     activeDialog.current = next;
     setRoleError('');
     setDialog(next);
-    if (kind === 'notifications') void refreshClassroom();
     if (kind === 'feedback') {
       const work = data.assignments.find(item => item.id === id)?.submission;
       if (work && !work.feedbackRead) {
@@ -164,8 +169,21 @@ function App() {
   useEffect(() => {
     void loadClassroom();
     function onHashChange() {
-      setRoute(routeFromLocation());
-      setMenuOpen(false);
+      const next = routeFromLocation();
+      const navigate = () => {
+        setRoute(next);
+        setMenuOpen(false);
+      };
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (document.startViewTransition && !reduce && !document.querySelector('[role="dialog"]')) {
+        const transition = document.startViewTransition(() => flushSync(navigate));
+        // A second navigation may skip this animation after the route has changed.
+        transition.ready.catch(error => {
+          if (error.name !== 'AbortError') console.warn('Анимация перехода недоступна', error);
+        });
+      } else {
+        navigate();
+      }
     }
     window.addEventListener('hashchange', onHashChange);
     return () => {
@@ -180,7 +198,8 @@ function App() {
       if (document.visibilityState === 'visible') void refreshClassroom();
     }
     window.addEventListener('focus', onFocus);
-    return () => window.removeEventListener('focus', onFocus);
+    const timer = window.setInterval(onFocus, 30000);
+    return () => { window.removeEventListener('focus', onFocus); window.clearInterval(timer); };
   }, [Boolean(data)]);
 
   useEffect(() => {
@@ -199,18 +218,6 @@ function App() {
     return () => mobile.removeEventListener('change', closeOnDesktop);
   }, [menuOpen]);
 
-  useEffect(() => {
-    function keyDown(event) {
-      const editing = event.target.closest('input, textarea, select, [contenteditable="true"]');
-      if (event.key === '/' && !event.altKey && !event.ctrlKey && !event.metaKey && !editing && !activeDialog.current && !document.querySelector('[role="dialog"]') && !menuOpen && data) {
-        event.preventDefault();
-        openDialog('search', null);
-      }
-    }
-    window.addEventListener('keydown', keyDown);
-    return () => window.removeEventListener('keydown', keyDown);
-  }, [data, menuOpen]);
-
   if (!data) {
     return (
       <div className="initial-loading" role={initialError ? 'alert' : 'status'}>
@@ -226,6 +233,7 @@ function App() {
 
   const teacher = isTeacher(data);
   const sidebarProps = {
+    registered: Boolean(data.user.registered),
     nav: teacher ? teacherNav : studentNav,
     data,
     route,
@@ -244,8 +252,9 @@ function App() {
       <div className="app-shell">
         <Sidebar {...sidebarProps} />
         <div className="workspace">
-          <Topbar data={data} route={route} menuOpen={menuOpen} setMenuOpen={setMenuOpen} menuButton={menuButton} open={openDialog} />
-          <main className="content" id="main-content" tabIndex={-1} ref={main}>
+          <Topbar key={data.user.id} data={data} open={openDialog} onError={showToast}
+            onRefresh={refreshClassroom} shortcutsEnabled={!dialog && !menuOpen && !busy && !switching} />
+          <main key={route.split('/')[0] + data.user.id} className="content" id="main-content" tabIndex={-1} ref={main}>
             {refreshError && (
               <div className="notice my-3" role="alert">
                 <p>Не удалось обновить данные. {refreshError}</p>
@@ -296,4 +305,8 @@ function App() {
   );
 }
 
-createRoot(document.getElementById('app')).render(<App />);
+const params = new URLSearchParams(location.search);
+const mode = params.get('account');
+createRoot(document.getElementById('app')).render(<MotionConfig reducedMotion="user">
+  {['teacher','student','login'].includes(mode) ? <AccountPage mode={mode} code={params.get('code') || ''}/> : <App />}
+</MotionConfig>);
