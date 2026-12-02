@@ -100,6 +100,10 @@ func openDatabase(path string) (*sql.DB, error) {
 		db.Close()
 		return nil, fmt.Errorf("initialize database: %w", err)
 	}
+	if err := migrateAccounts(db); err != nil {
+		db.Close()
+		return nil, err
+	}
 	if err := seedDatabase(db); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("seed database: %w", err)
@@ -138,7 +142,7 @@ func seedDatabase(db *sql.DB) error {
 		return err
 	}
 	if _, err := tx.Exec(`INSERT OR IGNORE INTO enrollments (student_id,mode,group_name)
-  SELECT id,'group','HSK 1 · Первая группа' FROM users WHERE role='student'`); err != nil {
+  SELECT id,'group','HSK 1 · Первая группа' FROM users WHERE id=1 AND role='student'`); err != nil {
 		return err
 	}
 	// Both rows are created by insertDemoCourse on a fresh installation.
@@ -146,6 +150,12 @@ func seedDatabase(db *sql.DB) error {
  SELECT l.id,a.id FROM lessons l JOIN assignments a ON a.id=1
  WHERE l.id=1 AND a.title='Пиньинь и четыре тона';
  UPDATE lessons SET title='Пиньинь и четыре тона' WHERE id=1 AND title='Тоны и произношение'`); err != nil {
+		return err
+	}
+	if err := initGroups(tx); err != nil {
+		return err
+	}
+	if err := initCourses(tx); err != nil {
 		return err
 	}
 	if err := initLessonMaterials(tx); err != nil {
