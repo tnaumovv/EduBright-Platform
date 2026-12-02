@@ -1,3 +1,4 @@
+import { RiseTitle } from "./components/ui/dashboard-motion";
 import { AvatarCrop } from './avatar-crop.jsx';
 import { useRef, useState } from 'react';
 import { Icon } from './icons.jsx';
@@ -35,7 +36,7 @@ export function Settings({data, open, mutate, busy}) {
     } catch (issue) { setError(issue.message); }
   }
   return <>
-    <div className="page-heading"><div><h1 className="page-title">Настройки</h1><p className="page-subtitle">Профиль и оформление кабинета</p></div></div>
+    <div className="page-heading"><div><RiseTitle className="page-title" text="Настройки" /><p className="page-subtitle">Профиль и оформление кабинета</p></div></div>
     <div className="grid-two settings-grid">
       <section className="panel widget"><div className="section-head"><h2 className="panel-title">Мой профиль</h2></div>
         <form className="form-stack" onSubmit={save}>
