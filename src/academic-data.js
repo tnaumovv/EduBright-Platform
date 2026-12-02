@@ -1,0 +1,45 @@
+export const groupColors = {
+  blue: 'Синий',
+  rose: 'Розовый',
+  jade: 'Зелёный',
+  amber: 'Янтарный',
+  violet: 'Фиолетовый',
+};
+
+export function groupsOfStudent(data, studentId) {
+  return (data.groups || []).filter(group => group.members.includes(studentId));
+}
+
+export function courseStudentIds(data, course) {
+  const ids = new Set(course.students || []);
+  for (const group of data.groups || []) {
+    if (course.groups?.includes(group.id)) {
+      for (const id of group.members) ids.add(id);
+    }
+  }
+  return ids;
+}
+
+export function coursesOfStudent(data, studentId) {
+  return (data.courses || []).filter(course => courseStudentIds(data, course).has(studentId));
+}
+
+export function studentAssignmentList(data, studentId, groups, courses) {
+  const submissions = new Map(data.submissions.filter(work => work.studentId === studentId)
+    .map(work => [work.assignmentId, work]));
+  return data.assignments.filter(({id, audience}) => submissions.has(id) || !audience
+    || audience.students?.includes(studentId)
+    || groups.some(group => audience.groups?.includes(group.id))
+    || courses.some(course => audience.courses?.includes(course.id)))
+    .map(assignment => ({assignment, work: submissions.get(assignment.id)}))
+    .sort((a, b) => {
+      const when = item => Date.parse(item.work?.gradedAt || item.work?.submittedAt || item.assignment.dueAt);
+      return when(b) - when(a) || b.assignment.id - a.assignment.id;
+    });
+}
+
+const plural = new Intl.PluralRules('ru');
+export function countLabel(count, one, few, many) {
+  const word = {one, few, many}[plural.select(count)] || many;
+  return count + ' ' + word;
+}
