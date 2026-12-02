@@ -31,13 +31,16 @@ type app struct {
 }
 
 type user struct {
-	ID        int64  `json:"id"`
-	Role      string `json:"role"`
-	Name      string `json:"name"`
-	FirstName string `json:"firstName,omitempty"`
-	LastName  string `json:"lastName,omitempty"`
-	Avatar    string `json:"avatar,omitempty"`
-	Initials  string `json:"initials"`
+	TeacherID  int64  `json:"-"`
+	Registered bool   `json:"registered,omitempty"`
+	InviteCode string `json:"inviteCode,omitempty"`
+	ID         int64  `json:"id"`
+	Role       string `json:"role"`
+	Name       string `json:"name"`
+	FirstName  string `json:"firstName,omitempty"`
+	LastName   string `json:"lastName,omitempty"`
+	Avatar     string `json:"avatar,omitempty"`
+	Initials   string `json:"initials"`
 }
 
 type apiRequest struct {
@@ -67,10 +70,18 @@ func newApp(dataPath, frontend string) (*app, error) {
 		return nil, err
 	}
 	a.route("POST /api/session", "", a.startSession)
+	a.route("POST /api/register", "", a.register)
+	a.route("POST /api/login", "", a.login)
+	a.route("POST /api/logout", roleAny, a.logout)
 	a.route("PUT /api/profile", roleAny, a.updateProfile)
 	a.route("GET /api/classroom", roleAny, a.classroom)
 	a.route("POST /api/reader/segment", roleAny, a.segments)
 	a.route("GET /api/pronunciation", roleAny, a.pronounce)
+	a.route("POST /api/courses", roleTeacher, a.saveCourse)
+	a.route("PUT /api/courses/{id}", roleTeacher, a.saveCourse)
+	a.route("PUT /api/students/{id}/groups", roleTeacher, a.setStudentGroups)
+	a.route("POST /api/groups", roleTeacher, a.saveGroup)
+	a.route("PUT /api/groups/{id}", roleTeacher, a.saveGroup)
 	a.route("PUT /api/enrollment", roleTeacher, a.updateEnrollment)
 	a.route("POST /api/assignments", roleTeacher, a.createAssignment)
 	a.route("POST /api/assignments/{id}/submit", roleStudent, a.submitAssignment)
@@ -188,10 +199,12 @@ func (a *app) readSession(r *http.Request) (user, string, error) {
 	hash := hashToken(cookie.Value)
 	var current user
 	err = a.db.QueryRowContext(r.Context(), `
-		SELECT users.id, users.role, users.name, users.initials
+		SELECT users.id, users.role, users.name, users.initials,
+ CASE WHEN users.role='teacher' THEN users.id ELSE e.teacher_id END, acc.user_id IS NOT NULL, COALESCE(acc.invite_code,'')
 		FROM users JOIN sessions ON sessions.user_id = users.id
-		WHERE sessions.token = ? AND sessions.expires_at > ?
-	`, hash, time.Now().UnixMilli()).Scan(&current.ID, &current.Role, &current.Name, &current.Initials)
+		LEFT JOIN enrollments e ON e.student_id=users.id LEFT JOIN accounts acc ON acc.user_id=users.id
+ WHERE sessions.token = ? AND sessions.expires_at > ?
+	`, hash, time.Now().UnixMilli()).Scan(&current.ID, &current.Role, &current.Name, &current.Initials, &current.TeacherID, &current.Registered, &current.InviteCode)
 	if errors.Is(err, sql.ErrNoRows) {
 		return user{}, hash, nil
 	}
@@ -204,13 +217,6 @@ func (a *app) startSession(w http.ResponseWriter, r apiRequest) error {
 		return apiError{http.StatusBadRequest, "Выберите кабинет ученика или преподавателя."}
 	}
 
-	tokenBytes := make([]byte, 32)
-	if _, err := rand.Read(tokenBytes); err != nil {
-		return err
-	}
-	token := hex.EncodeToString(tokenBytes)
-	now := time.Now()
-	expires := now.Add(sessionDuration)
 	tx, err := a.db.BeginTx(r.Context(), nil)
 	if err != nil {
 		return err
@@ -218,11 +224,22 @@ func (a *app) startSession(w http.ResponseWriter, r apiRequest) error {
 	defer tx.Rollback()
 
 	var current user
-	err = tx.QueryRowContext(r.Context(), "SELECT id, role, name, initials FROM users WHERE role = ?", role).
+	err = tx.QueryRowContext(r.Context(), "SELECT id, role, name, initials FROM users WHERE role = ? AND id IN (1,2)", role).
 		Scan(&current.ID, &current.Role, &current.Name, &current.Initials)
 	if err != nil {
 		return err
 	}
+	return finishSession(w, r, tx, current)
+}
+
+func finishSession(w http.ResponseWriter, r apiRequest, tx *sql.Tx, current user) error {
+	tokenBytes := make([]byte, 32)
+	if _, err := rand.Read(tokenBytes); err != nil {
+		return err
+	}
+	token := hex.EncodeToString(tokenBytes)
+	now := time.Now()
+	expires := now.Add(sessionDuration)
 	if _, err := tx.ExecContext(r.Context(), "DELETE FROM sessions WHERE token = ? OR expires_at <= ?", r.sessionHash, now.UnixMilli()); err != nil {
 		return err
 	}
