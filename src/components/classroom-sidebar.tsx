@@ -2,7 +2,7 @@ import { useState } from "react";
 import {
   ArrowLeftRight, Award, BookMarked, BookOpen, CalendarDays, ChartNoAxesCombined,
   CircleHelp, ClipboardCheck, ClipboardList, FolderOpen, GraduationCap,
-  LayoutDashboard, Settings, Target, type LucideIcon,
+  LayoutDashboard, Settings, Target, Users, UserRound, type LucideIcon,
 } from "lucide-react";
 import {
   Sidebar, SidebarFooter, SidebarHeader, SidebarItem, SidebarNav,
@@ -10,21 +10,24 @@ import {
 } from "@/components/ui/sidebar";
 
 const routeIcons: Record<string, LucideIcon> = {
-  overview: LayoutDashboard, assignments: ClipboardList, materials: FolderOpen,
+  courses: GraduationCap, students: UserRound, groups: Users, overview: LayoutDashboard, assignments: ClipboardList, materials: FolderOpen,
   lessons: CalendarDays, grades: Award, books: BookOpen, vocabulary: BookMarked,
   progress: ChartNoAxesCombined, achievements: Target, settings: Settings,
 };
 const sections = [
-  { label: "Учёба", routes: ["overview", "assignments", "materials", "lessons", "grades"] },
+  { label: "Учёба", routes: ["overview", "courses", "assignments", "materials", "lessons", "grades"] },
+  { label: "Управление", routes: ["students", "groups"] },
   { label: "Практика", routes: ["books", "vocabulary", "progress", "achievements"] },
   { label: "Кабинет", routes: ["settings"] },
 ];
 const preferenceKey = "edubright.sidebar.collapsed";
 
 interface ClassroomSidebarProps {
+  data: { courses?: { name: string }[] };
   nav: string[][];
   route: string;
   teacher: boolean;
+  registered: boolean;
   switching: boolean;
   mobile?: boolean;
   open: (kind: string, id: null, event: React.MouseEvent<HTMLButtonElement>) => void;
@@ -32,7 +35,7 @@ interface ClassroomSidebarProps {
   closeMenu: () => void;
 }
 
-function Contents({ nav, route, teacher, switching, mobile, open, switchRole, closeMenu }: ClassroomSidebarProps) {
+function Contents({ data, nav, route, teacher, registered, switching, mobile, open, switchRole, closeMenu }: ClassroomSidebarProps) {
   const { collapsed } = useSidebar();
   const current = route.split("/")[0];
   const accountAction = teacher ? "Кабинет ученика" : "Кабинет преподавателя";
@@ -46,7 +49,7 @@ function Contents({ nav, route, teacher, switching, mobile, open, switchRole, cl
     </SidebarHeader>
     {!collapsed && <div className="sidebar-course">
       <span className="sidebar-course-icon"><GraduationCap size={19} /></span>
-      <div className="sidebar-course-copy"><strong>Китайский язык</strong><small>HSK 1 · Начальный уровень</small></div>
+      <div className="sidebar-course-copy"><strong>Китайский язык</strong><small>{data.courses?.length === 1 ? data.courses[0].name : teacher ? "Кабинет преподавателя" : "Кабинет ученика"}</small></div>
     </div>}
     <SidebarNav className="classroom-rail-scroll">
       {sections.map(({ label, routes }) => {
@@ -64,9 +67,13 @@ function Contents({ nav, route, teacher, switching, mobile, open, switchRole, cl
     <SidebarFooter className="classroom-rail-footer">
       <SidebarItem aria-label="Помощь" icon={<CircleHelp size={18} />} aria-haspopup="dialog"
         onClick={(event) => open("help", null, event)}>Помощь</SidebarItem>
+      {!registered && <>
+      <SidebarItem href="/?account=teacher" icon={<GraduationCap size={18}/>} aria-label="Регистрация преподавателя">Регистрация преподавателя</SidebarItem>
+      <SidebarItem href="/?account=login" icon={<ArrowLeftRight size={18}/>} aria-label="Войти">Войти</SidebarItem>
       <SidebarItem aria-label={accountAction} icon={<ArrowLeftRight size={18} />} disabled={switching}
         onClick={() => switchRole(teacher ? "student" : "teacher")}>{accountAction}</SidebarItem>
-      {!collapsed && <span className="brand-caption"><i className="demo-indicator" />Демо-кабинет</span>}
+      </>}
+      {!collapsed && !registered && <span className="brand-caption"><i className="demo-indicator" />Демо-кабинет</span>}
     </SidebarFooter>
   </>;
 }
