@@ -1,3 +1,4 @@
+import { RiseTitle, useCountUp } from "./components/ui/dashboard-motion";
 import { TeacherAgenda } from './teacher-home.jsx';
 import { StudentHome } from './student-home.jsx';
 import { Icon } from './icons.jsx';
@@ -15,6 +16,7 @@ export function SectionHeader({ title, icon, tone = 'blue', route, link }) {
 
 function Progress({ teacher, total, submitted, checked, returned }) {
   const percent = teacher ? percentage(checked, submitted) : percentage(submitted, total);
+  const ringValue = useCountUp(percent);
   const legend = [['Проверено', checked, 'key-navy'], ['На проверке', submitted - checked - returned, 'key-blue']];
   if (returned) legend.push(['На доработке', returned, 'key-rose']);
   if (!teacher) legend.push(['К выполнению', total - submitted, 'key-rose']);
@@ -22,8 +24,8 @@ function Progress({ teacher, total, submitted, checked, returned }) {
     <section className="panel widget progress-widget">
       <SectionHeader title={teacher ? 'Проверка работ' : 'Прогресс обучения'} icon="activity" route={teacher ? 'grades' : 'assignments'} link={teacher ? 'Работы' : 'Задания'} />
       <div className="progress-layout">
-        <div className="dashboard-ring" style={{ '--ring-percent': percent }}>
-          <div className="ring-face"><strong>{percent}%</strong><span>{teacher ? 'Проверено работ' : 'Сдано работ'}</span></div>
+        <div className="dashboard-ring" style={{ '--ring-percent': ringValue }}>
+          <div className="ring-face"><strong>{Math.round(ringValue)}%</strong><span>{teacher ? 'Проверено работ' : 'Сдано работ'}</span></div>
         </div>
         <dl className="progress-keys">{legend.map(([label, number, color]) => (
           <div className="progress-key" key={label}><dt><i className={color} />{label}</dt><dd>{number}</dd></div>
@@ -38,13 +40,13 @@ function percentage(count, total) { return total ? Math.round(count / total * 10
 function Goals({ total, submitted, checked, teacher, open }) {
   return (
     <section className="panel widget goals-widget">
-      <SectionHeader title={teacher ? 'Курс HSK 1' : 'Учебные цели'} icon="target" tone="rose" />
+      <SectionHeader title={teacher ? 'Публикации' : 'Учебные цели'} icon="target" tone="rose" />
       {teacher ? <div className="quick-actions">
         <button className="button secondary" type="button" onClick={(event) => open('assignment-form', null, event)}><Icon name="plus" size={16} />Создать задание</button>
         <button className="button secondary" type="button" onClick={(event) => open('lesson-form', null, event)}><Icon name="calendar" size={16} />Назначить урок</button>
         <button className="button secondary" type="button" onClick={(event) => open('material-form', null, event)}><Icon name="upload" size={16} />Добавить материал</button>
       </div> : [
-        ['Сдать работы по HSK 1', submitted, 'заданий', 'meter'],
+        ['Сдать домашние задания', submitted, 'заданий', 'meter'],
         ['Получить обратную связь', checked, 'проверено', 'meter meter-secondary'],
       ].map(([label, count, caption, meter]) => <div className="goal-row" key={label}>
         <div><strong>{label}</strong><span>{percentage(count, total)}%</span></div>
@@ -91,7 +93,7 @@ function Performance({ history, teacher, open }) {
             </g>)}
             {points.length > 1 && <>
               <path d={`${line} L${points.at(-1).x} 127 H${points[0].x} Z`} fill="url(#grade-area)" />
-              <path className="chart-line" d={line} />
+              <path className="chart-line" pathLength="1" d={line} />
             </>}
             {points.map(({x,y}, i) => <circle key={history[i].id} className="chart-point" cx={x} cy={y} r={points.length > 15 ? 2 : 4} />)}
             {points.length > 1 && <text className="chart-axis" x="43" y="151">{shortDay(history[0].gradedAt)}</text>}
@@ -132,7 +134,7 @@ export function LearningProgress({ data, route, open }) {
     ['Полный комплект', 'Сдайте все опубликованные задания курса.', total > 0 && submitted === total, 'check', 'blue', 'assignments'],
   ];
   if (route === 'achievements') return <>
-    <div className="page-heading"><div><h1 className="page-title">Достижения</h1><p className="page-subtitle">Открыто {achievements.filter((a) => a[2]).length} из {achievements.length}</p></div></div>
+    <div className="page-heading"><div><RiseTitle className="page-title" text="Достижения" /><p className="page-subtitle">Открыто {achievements.filter((a) => a[2]).length} из {achievements.length}</p></div></div>
     <div className="grid-two">{achievements.map(([label, hint, earned, icon, tone, link]) =>
       <a key={label} className="panel widget" href={`#${link}`}>
         <SectionHeader title={label} icon={icon} tone={tone} />
@@ -140,7 +142,7 @@ export function LearningProgress({ data, route, open }) {
       </a>
     )}</div></>;
   return <>
-    <div className="page-heading"><div><h1 className="page-title">Мой прогресс</h1><p className="page-subtitle">Задания и оценки по курсу HSK 1</p></div></div>
+    <div className="page-heading"><div><RiseTitle className="page-title" text="Мой прогресс" /><p className="page-subtitle">Домашние задания и оценки</p></div></div>
     <div className="grid-two"><Progress {...{ total, submitted, checked, returned }} /><Performance history={history} open={open} /></div>
     <div className="grid-two mt-4"><Goals {...{ total, submitted, checked }} />
       <section className="panel widget"><SectionHeader title="Достижения" icon="grade" tone="mint" route="achievements" link="Все" />
@@ -159,8 +161,8 @@ export function Overview({ data, open }) {
   return (
     <div className="overview">
       <div className="page-heading dashboard-heading">
-        <div><h1 className="page-title">Привет, {data.user.firstName}!</h1>
-          <p className="page-subtitle">Китайский язык <i className="inline-dot" /> HSK 1</p></div>
+        <div><RiseTitle className="page-title" text={`Привет, ${data.user.firstName}!`} />
+          <p className="page-subtitle">Китайский язык · Кабинет преподавателя</p></div>
         <a className="overview-date" href="#lessons"><Icon name="calendar" size={17} />{shortDay(new Date())}</a>
       </div>
       <TeacherAgenda data={data} open={open} />
