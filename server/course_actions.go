@@ -33,17 +33,21 @@ func (a *app) createAssignment(w http.ResponseWriter, r apiRequest) error {
 	if err != nil {
 		return err
 	}
+	audience, err := a.publicationAudience(r.fields["audience"], r.user.ID)
+	if err != nil {
+		return err
+	}
 	result, err := a.db.ExecContext(r.Context(), `
-		INSERT INTO assignments (title, module, description, due_at, max_score, created_at)
-		VALUES (?, ?, ?, ?, ?, ?)
-	`, title, module, description, due, maxScore, time.Now().UTC().Format(isoDate))
+		INSERT INTO assignments (title, module, description, due_at, max_score, created_at, teacher_id,audience)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+	`, title, module, description, due, maxScore, time.Now().UTC().Format(isoDate), r.user.ID, audience)
 	return created(w, result, err)
 }
 
 func (a *app) submitAssignment(w http.ResponseWriter, r apiRequest) error {
 	ctx := r.Context()
 	var assignmentID int64
-	err := a.db.QueryRowContext(ctx, "SELECT id FROM assignments WHERE id = ?", r.PathValue("id")).Scan(&assignmentID)
+	err := a.db.QueryRowContext(ctx, "SELECT id FROM assignments WHERE id = ? AND id IN ("+visibleIDs("assignments", r.user)+")", r.PathValue("id"), r.user.ID).Scan(&assignmentID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return apiError{http.StatusNotFound, "Задание недоступно."}
 	}
@@ -61,13 +65,13 @@ func (a *app) submitAssignment(w http.ResponseWriter, r apiRequest) error {
 	var id int64
 	err = a.db.QueryRowContext(ctx, `
 		INSERT INTO submissions (assignment_id, student_id, file_name, file, comment, submitted_at)
-		VALUES (?, ?, ?, ?, ?, ?)
+		SELECT ?, ?, ?, ?, ?, ? WHERE ? IN (`+visibleIDs("assignments", r.user)+`)
 		ON CONFLICT (assignment_id, student_id) DO UPDATE SET file_name = excluded.file_name,
 			file = excluded.file, comment = excluded.comment, submitted_at = excluded.submitted_at, feedback=NULL, graded_at=NULL
 		WHERE submissions.score IS NULL AND (?='' OR ?=CAST(1+(SELECT count(*) FROM submission_history WHERE submission_id=submissions.id) AS TEXT))
  AND (submissions.graded_at IS NULL OR ?=submissions.graded_at)
 		RETURNING id
-	`, assignmentID, r.user.ID, file.name, file.contents, comment, time.Now().UTC().Format(isoDate), fields["version"], fields["version"], fields["returnedAt"]).Scan(&id)
+	`, assignmentID, r.user.ID, file.name, file.contents, comment, time.Now().UTC().Format(isoDate), assignmentID, r.user.ID, fields["version"], fields["version"], fields["returnedAt"]).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return apiError{http.StatusConflict, "Состояние работы изменилось. Обновите страницу перед отправкой."}
 	}
@@ -82,8 +86,8 @@ func (a *app) gradeSubmission(w http.ResponseWriter, r apiRequest) error {
 	ctx := r.Context()
 	var maxScore int
 	err := a.db.QueryRowContext(ctx, `
-		SELECT a.max_score FROM submissions s JOIN assignments a ON a.id = s.assignment_id WHERE s.id = ?
-	`, r.PathValue("id")).Scan(&maxScore)
+		SELECT a.max_score FROM submissions s JOIN assignments a ON a.id = s.assignment_id WHERE s.id = ? AND a.teacher_id=?
+	`, r.PathValue("id"), r.user.ID).Scan(&maxScore)
 	if errors.Is(err, sql.ErrNoRows) {
 		return apiError{http.StatusNotFound, "Работа недоступна."}
 	}
@@ -121,9 +125,17 @@ func (a *app) createMaterial(w http.ResponseWriter, r apiRequest) error {
 	if err != nil {
 		return err
 	}
+	var raw any
+	if value, present := fields["audience"]; present {
+		raw = value
+	}
+	audience, err := a.publicationAudience(raw, r.user.ID)
+	if err != nil {
+		return err
+	}
 	result, err := a.db.ExecContext(r.Context(), `
-		INSERT INTO materials (title, description, file_name, file, created_at) VALUES (?, ?, ?, ?, ?)
-	`, title, description, file.name, file.contents, time.Now().UTC().Format(isoDate))
+		INSERT INTO materials (title, description, file_name, file, created_at, teacher_id,audience) VALUES (?, ?, ?, ?, ?, ?, ?)
+	`, title, description, file.name, file.contents, time.Now().UTC().Format(isoDate), r.user.ID, audience)
 	return created(w, result, err)
 }
 
@@ -131,9 +143,9 @@ func (a *app) submissionFile(w http.ResponseWriter, r apiRequest) error {
 	var row *sql.Row
 	if history := r.URL.Query().Get("history"); history != "" {
 		row = a.db.QueryRowContext(r.Context(), `SELECT h.file_name,h.file FROM submission_history h JOIN submissions s ON s.id=h.submission_id
- WHERE h.id=? AND s.id=? AND (?='teacher' OR s.student_id=?)`, history, r.PathValue("id"), r.user.Role, r.user.ID)
+ WHERE h.id=? AND s.id=? AND s.assignment_id IN (`+visibleIDs("assignments", r.user)+`) AND (?='teacher' OR s.student_id=?)`, history, r.PathValue("id"), r.user.ID, r.user.Role, r.user.ID)
 	} else {
-		row = a.db.QueryRowContext(r.Context(), `SELECT file_name,file FROM submissions WHERE id=? AND (?='teacher' OR student_id=?)`, r.PathValue("id"), r.user.Role, r.user.ID)
+		row = a.db.QueryRowContext(r.Context(), `SELECT file_name,file FROM submissions WHERE id=? AND assignment_id IN (`+visibleIDs("assignments", r.user)+`) AND (?='teacher' OR student_id=?)`, r.PathValue("id"), r.user.ID, r.user.Role, r.user.ID)
 	}
 	if r.URL.Query().Get("play") == "1" {
 		var name string
@@ -157,7 +169,7 @@ func (a *app) submissionFile(w http.ResponseWriter, r apiRequest) error {
 }
 
 func (a *app) materialFile(w http.ResponseWriter, r apiRequest) error {
-	row := a.db.QueryRowContext(r.Context(), "SELECT file_name, file FROM materials WHERE id = ?", r.PathValue("id"))
+	row := a.db.QueryRowContext(r.Context(), "SELECT file_name, file FROM materials WHERE id = ? AND id IN ("+visibleIDs("materials", r.user)+")", r.PathValue("id"), r.user.ID)
 	return download(w, r, row)
 }
 
@@ -208,13 +220,18 @@ func (a *app) saveLesson(w http.ResponseWriter, r apiRequest) error {
 	if err != nil {
 		return err
 	}
+	rawAudience, provided := r.fields["audience"]
+	audience, err := a.publicationAudience(rawAudience, r.user.ID)
+	if err != nil {
+		return err
+	}
 	ctx := r.Context()
 	if r.Method == http.MethodPut {
 		var id int64
 		err := a.db.QueryRowContext(ctx, `
-			UPDATE lessons SET title = ?, description = ?, platform = ?, starts_at = ?, duration = ?, url = ?
-			WHERE id = ? RETURNING id
-		`, title, description, platform, startsAt, duration, url, r.PathValue("id")).Scan(&id)
+			UPDATE lessons SET title = ?, description = ?, platform = ?, starts_at = ?, duration = ?, url = ?, audience=CASE WHEN ? THEN ? ELSE audience END
+			WHERE id = ? AND teacher_id=? RETURNING id
+		`, title, description, platform, startsAt, duration, url, provided, audience, r.PathValue("id"), r.user.ID).Scan(&id)
 		if errors.Is(err, sql.ErrNoRows) {
 			return apiError{http.StatusNotFound, "Урок недоступен."}
 		}
@@ -225,8 +242,8 @@ func (a *app) saveLesson(w http.ResponseWriter, r apiRequest) error {
 		return nil
 	}
 	result, err := a.db.ExecContext(ctx, `
-		INSERT INTO lessons (title, description, platform, starts_at, duration, url) VALUES (?, ?, ?, ?, ?, ?)
-	`, title, description, platform, startsAt, duration, url)
+		INSERT INTO lessons (title, description, platform, starts_at, duration, url, teacher_id,audience) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+	`, title, description, platform, startsAt, duration, url, r.user.ID, audience)
 	return created(w, result, err)
 }
 
@@ -276,9 +293,9 @@ func (a *app) reviewCurrent(r apiRequest, score any, feedback string, returning 
 		version = n
 	}
 	result, err := a.db.ExecContext(r.Context(), `UPDATE submissions SET score=?,feedback=?,graded_at=? WHERE id=?
- AND (score IS NOT NULL OR graded_at IS NULL) AND (NOT ? OR score IS NULL)
+ AND assignment_id IN (`+visibleIDs("assignments", r.user)+`) AND (score IS NOT NULL OR graded_at IS NULL) AND (NOT ? OR score IS NULL)
  AND (? IS NULL OR ?=1+(SELECT count(*) FROM submission_history WHERE submission_id=submissions.id))`,
-		score, feedback, time.Now().UTC().Format(isoDate), r.PathValue("id"), returning, version, version)
+		score, feedback, time.Now().UTC().Format(isoDate), r.PathValue("id"), r.user.ID, returning, version, version)
 	if err != nil {
 		return err
 	}
