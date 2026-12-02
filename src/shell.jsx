@@ -1,6 +1,9 @@
-import { ProfileAvatar } from './profile-avatar.jsx';
+import { motion, AnimatePresence } from "motion/react";
+import { UserDropdown } from './components/ui/user-dropdown';
 import { useTheme, setTheme } from './theme.js';
-import { isTeacher, studentNav, teacherNav } from './classroom.js';
+import { useEffect, useRef, useState } from 'react';
+import { HeaderSearch } from './header-search';
+import { HeaderNotifications } from './header-notifications';
 import { Icon } from './icons.jsx';
 
 function ThemeSwitch() {
@@ -10,10 +13,9 @@ function ThemeSwitch() {
   function toggle() {
     const next = dark ? 'light' : 'dark';
     setTheme(next);
-
   }
   return <button className="theme-trigger" type="button" aria-label={label} title={label} onClick={toggle}>
-    <Icon name={dark ? 'sun' : 'moon'} size={20} />
+    <AnimatePresence mode="wait" initial={false}><motion.span key={theme} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{duration: .15}}><Icon name={dark ? 'sun' : 'moon'} size={20} /></motion.span></AnimatePresence>
   </button>;
 }
 
@@ -30,7 +32,7 @@ export function MobileNav({ route, onMenu, menuButton, menuOpen = false }) {
     <nav className="mobile-nav" aria-label="Основная навигация">
       {mobileItems.map(([id, icon, label]) => (
         <a key={id} href={`#${id}`} className={`mobile-link${id === current ? ' active' : ''}`}
-          aria-current={id === current ? 'page' : undefined}><Icon name={icon} size={19} />{label}</a>
+          aria-current={id === current ? 'page' : undefined}>{id === current && <motion.span className="mobile-selected" layoutId="mobile-selected" transition={{ type: "spring", stiffness: 410, damping: 35 }} />}<Icon name={icon} size={19} />{label}</a>
       ))}
       <button type="button" className={`mobile-link${mobileItems.some(([id]) => id === current) ? '' : ' active'}`}
         aria-haspopup="dialog" aria-expanded={menuOpen} aria-controls="mobile-navigation" ref={menuButton}
@@ -39,34 +41,52 @@ export function MobileNav({ route, onMenu, menuButton, menuOpen = false }) {
   );
 }
 
-export function Topbar({ data, route, open }) {
-  const teacher = isTeacher(data);
-  const hasNotice = teacher ? data.submissions.some((item) => item.score == null && !item.returned)
-    : data.assignments.some((item) => item.submission?.gradedAt && !item.submission.feedbackRead);
-  const nav = teacher ? teacherNav : studentNav;
-  const title = nav.find(([id]) => id === route.split('/')[0])?.[2] ?? 'Обзор';
-  return (
-    <header className="topbar">
-      <div className="topbar-start">
-        <span className="topbar-breadcrumb">Кабинет {teacher ? 'преподавателя' : 'ученика'}</span>
-        <span className="topbar-divider"><Icon name="chevron" size={14} /></span>
-        <span className="topbar-title">{title}</span>
-      </div>
-      <div className="topbar-actions">
-        <button className="search-trigger" type="button" aria-label="Поиск по курсу" aria-haspopup="dialog" aria-keyshortcuts="/"
-          onClick={(event) => open('search', null, event)}>
-          <Icon name="search" size={17} /><span>Поиск по кабинету</span>
-        </button>
-        <ThemeSwitch />
-        <button className="topbar-icon" type="button" aria-label="Уведомления" aria-haspopup="dialog" onClick={(event) => open('notifications', null, event)}>
-          <Icon name="bell" size={20} />{hasNotice && <i className="notification-dot" />}
-        </button>
-        <button className="profile-trigger" type="button" aria-label="Профиль" aria-haspopup="dialog" onClick={(event) => open('account', null, event)}>
-          <ProfileAvatar user={data.user} className="profile-avatar" />
-          <span className="profile-copy"><strong>{data.user.name}</strong><small>{teacher ? 'Преподаватель' : 'Ученица'}</small></span>
-          <Icon name="down" size={14} />
-        </button>
-      </div>
-    </header>
-  );
+export function Topbar({ data, open, onError, onRefresh, shortcutsEnabled }) {
+  const [panel, setPanel] = useState(null);
+  const searchTrigger = useRef(null);
+  const noticeTrigger = useRef(null);
+  const searchAnchor = useRef(null);
+
+  function changePanel(name, next) {
+    setPanel(current => next ? name : current === name ? null : current);
+  }
+  useEffect(() => {
+    function keyDown(event) {
+      const editing = event.target.closest?.('input, textarea, select, [contenteditable="true"], [role="menu"]');
+      if (shortcutsEnabled && !editing && event.key === '/' && !event.altKey && !event.ctrlKey && !event.metaKey) {
+        event.preventDefault();
+        setPanel('search');
+      }
+    }
+    const navigate = () => setPanel(null);
+    window.addEventListener('keydown', keyDown);
+    window.addEventListener('hashchange', navigate);
+    return () => {
+      window.removeEventListener('keydown', keyDown);
+      window.removeEventListener('hashchange', navigate);
+    };
+  }, [shortcutsEnabled]);
+
+  useEffect(() => {
+    if (panel !== 'search') return;
+    function outside(event) {
+      if (!searchAnchor.current?.contains(event.target) && !event.target.closest('.search-tray')) setPanel(null);
+    }
+    document.addEventListener('pointerdown', outside);
+    return () => document.removeEventListener('pointerdown', outside);
+  }, [panel]);
+
+  return <header className="topbar" data-search-expanded={panel === 'search' || undefined}>
+    <div className="topbar-start" ref={searchAnchor}>
+      <HeaderSearch data={data} openDialog={open} expanded={panel === 'search'} trigger={searchTrigger} onOpenChange={next => changePanel('search', next)} />
+    </div>
+    <div className="topbar-actions">
+      <ThemeSwitch />
+      <HeaderNotifications data={data} open={panel === 'notifications'} onOpenChange={next => changePanel('notifications', next)}
+        onRefresh={onRefresh} openDialog={open} trigger={noticeTrigger} />
+      <UserDropdown user={data.user} open={panel === 'account'} onOpenChange={next => changePanel('account', next)} onError={onError}
+        onNotifications={() => requestAnimationFrame(() => noticeTrigger.current?.click())}
+        onDialog={(kind, origin) => open(kind, null, {currentTarget: origin})}/>
+    </div>
+  </header>;
 }
