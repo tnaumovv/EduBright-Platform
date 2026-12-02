@@ -7,7 +7,27 @@ import (
 	"net/http"
 )
 
+type publicationTarget struct {
+	Audience  json.RawMessage `json:"audience,omitempty"`
+	CourseIDs []int64         `json:"courseIds,omitempty"`
+}
+
+func (p *publicationTarget) scopeToStudent(courses map[int64]bool) error {
+	var target recipients
+	if err := json.Unmarshal(p.Audience, &target); err != nil {
+		return err
+	}
+	for _, id := range target.Courses {
+		if courses[id] {
+			p.CourseIDs = append(p.CourseIDs, id)
+		}
+	}
+	p.Audience = nil
+	return nil
+}
+
 type assignment struct {
+	publicationTarget
 	ID          int64       `json:"id"`
 	Title       string      `json:"title"`
 	Module      string      `json:"module"`
@@ -38,10 +58,12 @@ type submission struct {
 	Score        *int             `json:"score"`
 	Feedback     *string          `json:"feedback"`
 	GradedAt     *string          `json:"gradedAt"`
+	StudentID    int64            `json:"studentId,omitempty"`
 	StudentName  string           `json:"studentName"`
 }
 
 type material struct {
+	publicationTarget
 	ID          int64  `json:"id"`
 	Title       string `json:"title"`
 	Description string `json:"description"`
@@ -51,6 +73,7 @@ type material struct {
 }
 
 type lesson struct {
+	publicationTarget
 	MaterialIDs  []int64 `json:"materialIds"`
 	AssignmentID *int64  `json:"assignmentId,omitempty"`
 	ID           int64   `json:"id"`
@@ -63,12 +86,15 @@ type lesson struct {
 }
 
 type classroomState struct {
-	Enrollment  enrollment   `json:"enrollment"`
-	User        user         `json:"user"`
-	Assignments []assignment `json:"assignments"`
-	Submissions []submission `json:"submissions"`
-	Materials   []material   `json:"materials"`
-	Lessons     []lesson     `json:"lessons"`
+	Courses     []course      `json:"courses"`
+	Groups      []courseGroup `json:"groups,omitempty"`
+	Students    []enrollment  `json:"students,omitempty"`
+	Enrollment  enrollment    `json:"enrollment"`
+	User        user          `json:"user"`
+	Assignments []assignment  `json:"assignments"`
+	Submissions []submission  `json:"submissions"`
+	Materials   []material    `json:"materials"`
+	Lessons     []lesson      `json:"lessons"`
 }
 
 func (a *app) classroom(w http.ResponseWriter, r apiRequest) error {
@@ -80,11 +106,11 @@ func (a *app) classroom(w http.ResponseWriter, r apiRequest) error {
 	defer tx.Rollback()
 
 	assignments, err := queryList(ctx, tx, `
-		SELECT id, title, module, description, due_at, max_score
-		FROM assignments ORDER BY due_at DESC, id DESC
+		SELECT id, title, module, description, due_at, max_score,CAST(COALESCE(audience,'null') AS BLOB)
+		FROM assignments WHERE id IN (`+visibleIDs("assignments", r.user)+`) ORDER BY due_at DESC, id DESC
 	`, func(row *sql.Rows, a *assignment) error {
-		return row.Scan(&a.ID, &a.Title, &a.Module, &a.Description, &a.DueAt, &a.MaxScore)
-	})
+		return row.Scan(&a.ID, &a.Title, &a.Module, &a.Description, &a.DueAt, &a.MaxScore, &a.Audience)
+	}, r.user.ID)
 	if err != nil {
 		return err
 	}
@@ -92,18 +118,18 @@ func (a *app) classroom(w http.ResponseWriter, r apiRequest) error {
 	isTeacher := r.user.Role == roleTeacher
 	submissions, err := queryList(ctx, tx, `
 		SELECT s.id, s.assignment_id, s.file_name, s.comment, s.submitted_at,
-			s.score, s.feedback, s.graded_at, u.name, (s.score IS NULL AND s.graded_at IS NOT NULL), EXISTS(SELECT 1 FROM feedback_reads f WHERE f.submission_id=s.id AND f.graded_at=s.graded_at)
+			s.score, s.feedback, s.graded_at, u.name, s.student_id, (s.score IS NULL AND s.graded_at IS NOT NULL), EXISTS(SELECT 1 FROM feedback_reads f WHERE f.submission_id=s.id AND f.graded_at=s.graded_at)
 		FROM submissions s JOIN users u ON s.student_id = u.id
-		WHERE (? = 1 OR s.student_id = ?) ORDER BY s.submitted_at DESC
+		WHERE s.assignment_id IN (`+visibleIDs("assignments", r.user)+`) AND (? = 1 OR s.student_id = ?) ORDER BY s.submitted_at DESC
 	`, func(row *sql.Rows, s *submission) error {
 		return row.Scan(&s.ID, &s.AssignmentID, &s.FileName, &s.Comment, &s.SubmittedAt,
-			&s.Score, &s.Feedback, &s.GradedAt, &s.StudentName, &s.Returned, &s.FeedbackRead)
-	}, isTeacher, r.user.ID)
+			&s.Score, &s.Feedback, &s.GradedAt, &s.StudentName, &s.StudentID, &s.Returned, &s.FeedbackRead)
+	}, r.user.ID, isTeacher, r.user.ID)
 	if err != nil {
 		return err
 	}
 	historyRows, err := tx.QueryContext(ctx, `SELECT h.submission_id,h.id,h.file_name,h.submitted_at,h.comment,h.feedback,h.reviewed_at
- FROM submission_history h JOIN submissions s ON s.id=h.submission_id WHERE (? OR s.student_id=?) ORDER BY h.id`, isTeacher, r.user.ID)
+ FROM submission_history h JOIN submissions s ON s.id=h.submission_id WHERE s.assignment_id IN (`+visibleIDs("assignments", r.user)+`) AND (? OR s.student_id=?) ORDER BY h.id`, r.user.ID, isTeacher, r.user.ID)
 	if err != nil {
 		return err
 	}
@@ -137,24 +163,24 @@ func (a *app) classroom(w http.ResponseWriter, r apiRequest) error {
 	}
 
 	materials, err := queryList(ctx, tx, `
-		SELECT id, title, description, file_name, length(file), created_at
-		FROM materials ORDER BY created_at DESC, id DESC
+		SELECT id, title, description, file_name, length(file), created_at,CAST(COALESCE(audience,'null') AS BLOB)
+		FROM materials WHERE id IN (`+visibleIDs("materials", r.user)+`) ORDER BY created_at DESC, id DESC
 	`, func(row *sql.Rows, m *material) error {
-		return row.Scan(&m.ID, &m.Title, &m.Description, &m.FileName, &m.Bytes, &m.CreatedAt)
-	})
+		return row.Scan(&m.ID, &m.Title, &m.Description, &m.FileName, &m.Bytes, &m.CreatedAt, &m.Audience)
+	}, r.user.ID)
 	if err != nil {
 		return err
 	}
 	lessons, err := queryList(ctx, tx, `
-		SELECT l.id, l.title, l.description, l.platform, l.starts_at, l.duration, l.url, t.assignment_id,
- (SELECT json_group_array(material_id) FROM lesson_materials WHERE lesson_id=l.id) FROM lessons l LEFT JOIN lesson_tasks t ON t.lesson_id=l.id ORDER BY l.starts_at, l.id
+		SELECT l.id, l.title, l.description, l.platform, l.starts_at, l.duration, l.url, CAST(COALESCE(l.audience,'null') AS BLOB), t.assignment_id,
+ (SELECT json_group_array(material_id) FROM lesson_materials WHERE lesson_id=l.id) FROM lessons l LEFT JOIN lesson_tasks t ON t.lesson_id=l.id WHERE l.id IN (`+visibleIDs("lessons", r.user)+`) ORDER BY l.starts_at, l.id
 	`, func(row *sql.Rows, l *lesson) error {
 		var raw string
-		if err := row.Scan(&l.ID, &l.Title, &l.Description, &l.Platform, &l.StartsAt, &l.Duration, &l.URL, &l.AssignmentID, &raw); err != nil {
+		if err := row.Scan(&l.ID, &l.Title, &l.Description, &l.Platform, &l.StartsAt, &l.Duration, &l.URL, &l.Audience, &l.AssignmentID, &raw); err != nil {
 			return err
 		}
 		return json.Unmarshal([]byte(raw), &l.MaterialIDs)
-	})
+	}, r.user.ID)
 	if err != nil {
 		return err
 	}
@@ -164,16 +190,73 @@ func (a *app) classroom(w http.ResponseWriter, r apiRequest) error {
 	if err != nil {
 		return err
 	}
-	enrolled, err := readEnrollment(ctx, tx, r.user)
+	students, err := readEnrollments(ctx, tx, r.user)
 	if err != nil {
 		return err
+	}
+	enrolled := enrollment{TeacherName: r.user.Name}
+	if len(students) > 0 {
+		enrolled = students[0]
+	}
+	courses, err := readCourses(ctx, tx, r.user)
+	if err != nil {
+		return err
+	}
+	var groups []courseGroup
+	if isTeacher {
+		groups, err = queryList(ctx, tx, `SELECT g.id,g.name,g.level,g.topic,g.color,(SELECT json_group_array(student_id) FROM group_members WHERE group_id=g.id) FROM course_groups g WHERE g.teacher_id=? ORDER BY g.name`, func(row *sql.Rows, g *courseGroup) error {
+			var raw string
+			if err := row.Scan(&g.ID, &g.Name, &g.Level, &g.Topic, &g.Color, &raw); err != nil {
+				return err
+			}
+			return json.Unmarshal([]byte(raw), &g.Members)
+		}, r.user.ID)
+		if err != nil {
+			return err
+		}
+	} else {
+		visibleCourses := make(map[int64]bool, len(courses))
+		for _, c := range courses {
+			visibleCourses[c.ID] = true
+		}
+		visibleMaterials := map[int64]bool{}
+		visibleTasks := map[int64]bool{}
+		for i := range assignments {
+			if err := assignments[i].scopeToStudent(visibleCourses); err != nil {
+				return err
+			}
+			visibleTasks[assignments[i].ID] = true
+		}
+		for i := range materials {
+			if err := materials[i].scopeToStudent(visibleCourses); err != nil {
+				return err
+			}
+			visibleMaterials[materials[i].ID] = true
+		}
+		for i := range lessons {
+			l := &lessons[i]
+			if err := l.scopeToStudent(visibleCourses); err != nil {
+				return err
+			}
+			if l.AssignmentID != nil && !visibleTasks[*l.AssignmentID] {
+				l.AssignmentID = nil
+			}
+			ids := l.MaterialIDs[:0]
+			for _, id := range l.MaterialIDs {
+				if visibleMaterials[id] {
+					ids = append(ids, id)
+				}
+			}
+			l.MaterialIDs = ids
+		}
+		students = nil
 	}
 	if err := tx.Commit(); err != nil {
 		return err
 	}
 
 	writeJSON(w, http.StatusOK, classroomState{
-		User: r.user, Enrollment: enrolled, Assignments: assignments, Submissions: submissions, Materials: materials, Lessons: lessons,
+		Courses: courses, Groups: groups, Students: students, User: r.user, Enrollment: enrolled, Assignments: assignments, Submissions: submissions, Materials: materials, Lessons: lessons,
 	})
 	return nil
 }
