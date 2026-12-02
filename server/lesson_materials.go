@@ -33,7 +33,7 @@ func (a *app) setLessonMaterials(w http.ResponseWriter, r apiRequest) error {
 	}
 	defer tx.Rollback()
 	var lessonID int64
-	err = tx.QueryRowContext(ctx, "SELECT id FROM lessons WHERE id=?", r.PathValue("id")).Scan(&lessonID)
+	err = tx.QueryRowContext(ctx, "SELECT id FROM lessons WHERE id=? AND teacher_id=?", r.PathValue("id"), r.user.ID).Scan(&lessonID)
 	if err == sql.ErrNoRows {
 		return apiError{404, "Урок недоступен."}
 	}
@@ -48,7 +48,7 @@ func (a *app) setLessonMaterials(w http.ResponseWriter, r apiRequest) error {
 		if err != nil {
 			return err
 		}
-		result, err := tx.ExecContext(ctx, "INSERT INTO lesson_materials SELECT ?,id FROM materials WHERE id=? ON CONFLICT DO NOTHING", lessonID, id)
+		result, err := tx.ExecContext(ctx, "INSERT INTO lesson_materials SELECT ?,id FROM materials WHERE id=? AND teacher_id=? ON CONFLICT DO NOTHING", lessonID, id, r.user.ID)
 		if err != nil {
 			return err
 		}
