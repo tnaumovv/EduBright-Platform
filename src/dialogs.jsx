@@ -1,10 +1,15 @@
+import { CourseDetails, StudentDetails } from './academic-pages';
+import { GroupForm, CourseForm, StudentGroupsForm } from './academic-forms';
+import { Field, MutationForm } from './dialog-form';
+import { AudiencePicker } from './course-groups';
 import { LocalAudio, VoiceRecorder, isAudioFile } from './audio-homework.jsx';
+import { LogoutButton } from './accounts';
 import { ProfileAvatar } from './profile-avatar.jsx';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Icon } from './icons.jsx';
 import {
-  dateTimeInput, day, fromAstanaInput, reviewedAssignments, isTeacher, platformName, request, time,
+  dateTimeInput, day, fromAstanaInput, isTeacher, platformName, time,
 } from './classroom.js';
 import { Button, GradePoints, LessonDate, PlatformBadge, Status, Tile } from './views.jsx';
 
@@ -67,56 +72,7 @@ function FileDrop({ file, onChange }) {
   );
 }
 
-function Field({ label, name, type = 'text', children, ...props }) {
-  return (
-    <label className="field">
-      <span>{label}</span>
-      {type === 'textarea' ? <textarea name={name} rows={4} {...props} />
-        : type === 'select' ? <select name={name} {...props}>{children}</select>
-          : <input name={name} type={type} {...props} />}
-    </label>
-  );
-}
-
-function FormActions({ action, pending, error }) {
-  return (
-    <>
-      {error && <p className="form-error" role="alert">{error}</p>}
-      <div className="dialog-actions">
-        <Dialog.Close asChild><Button disabled={pending}>Отмена</Button></Dialog.Close>
-        <Button kind="primary" type="submit" disabled={pending}>{pending ? 'Сохраняем…' : action}</Button>
-      </div>
-    </>
-  );
-}
-
-function MutationForm({ action, busy, children, save }) {
-  const [error, setError] = useState('');
-  const submitted = useRef(false);
-
-  async function submit(event) {
-    event.preventDefault();
-    if (submitted.current || busy) return;
-    submitted.current = true;
-    setError('');
-    try {
-      await save(new FormData(event.currentTarget));
-    } catch (issue) {
-      setError(issue.message || 'Не удалось сохранить изменения. Попробуйте ещё раз.');
-    } finally {
-      submitted.current = false;
-    }
-  }
-
-  return (
-    <form className="form-stack" onSubmit={submit} aria-busy={busy}>
-      {children}
-      <FormActions action={action} pending={busy} error={error} />
-    </form>
-  );
-}
-
-function AssignmentForm({ mutate, busy }) {
+function AssignmentForm({ data, initialAudience, mutate, busy }) {
   return (
     <MutationForm action="Опубликовать задание" busy={busy} save={(form) => mutate('/assignments', {
       ...Object.fromEntries(form),
@@ -130,6 +86,7 @@ function AssignmentForm({ mutate, busy }) {
         <Field label="Срок сдачи (Астана)" name="dueAt" type="datetime-local" required />
         <Field label="Максимальный балл" name="maxScore" type="number" min="1" max="1000" defaultValue={100} required />
       </div>
+      <AudiencePicker data={data} initial={initialAudience} />
     </MutationForm>
   );
 }
@@ -142,7 +99,7 @@ function putFile(form, file) {
   return form;
 }
 
-function MaterialForm({ mutate, busy }) {
+function MaterialForm({ data, initialAudience, mutate, busy }) {
   const [file, setFile] = useState(null);
   return (
     <MutationForm action="Опубликовать материал" busy={busy}
@@ -150,11 +107,12 @@ function MaterialForm({ mutate, busy }) {
       <Field label="Название" name="title" maxLength={120} required />
       <Field label="Описание" name="description" type="textarea" maxLength={800} />
       <FileDrop file={file} onChange={setFile} />
+      <AudiencePicker data={data} initial={initialAudience} />
     </MutationForm>
   );
 }
 
-function LessonForm({ lesson, mutate, busy }) {
+function LessonForm({ data, lesson, initialAudience, mutate, busy }) {
   const [platform, setPlatform] = useState(lesson?.platform ?? 'zoom');
   return (
     <MutationForm action={lesson ? 'Сохранить изменения' : 'Назначить урок'} busy={busy}
@@ -177,6 +135,7 @@ function LessonForm({ lesson, mutate, busy }) {
       </div>
       <Field label="Ссылка на встречу" name="url" type="url" maxLength={2000} defaultValue={lesson?.url ?? ''}
         placeholder={platform === 'zoom' ? 'https://zoom.us/j/…' : 'https://teams.microsoft.com/…'} required />
+      <AudiencePicker data={data} editing={Boolean(lesson)} initial={lesson ? lesson.audience : initialAudience} />
     </MutationForm>
   );
 }
@@ -333,90 +292,6 @@ function LessonDetails({ lesson, open, teacher }) {
   );
 }
 
-function Search({ data, open, close }) {
-  const [books, setBooks] = useState([]);
-  useEffect(() => {
-    let active = true;
-    request('/books').then((items) => { if (active) setBooks(items); }).catch(() => {});
-    return () => { active = false; };
-  }, []);
-  const [query, setQuery] = useState('');
-  const normalized = query.trim().toLocaleLowerCase('ru-RU');
-  const results = normalized ? [
-    ...data.assignments.map((item) => ({ ...item, label: 'Домашнее задание', kind: 'assignment', symbol: 'assignment', tone: 'rose' })),
-    ...books.map((item) => ({ ...item, label: 'Книга · ' + item.level, kind: 'book', symbol: 'book', tone: 'green' })),
-    ...data.materials.map((item) => ({ ...item, label: 'Материал курса', kind: 'material', symbol: 'file', tone: 'blue' })),
-    ...data.lessons.map((item) => ({ ...item, label: 'Онлайн-урок', kind: 'lesson', symbol: 'video', tone: 'rose' })),
-  ].filter((item) => [item.title, item.module, item.description, item.fileName].filter(Boolean).join(' ')
-    .toLocaleLowerCase('ru-RU').includes(normalized)) : [];
-
-  return (
-    <>
-      <label className="search-box">
-        <Icon name="search" size={20} />
-        <span className="sr-only">Поиск по курсу</span>
-        <input type="search" placeholder="Например, тоны" value={query} data-dialog-focus
-          onChange={(event) => setQuery(event.target.value)} />
-      </label>
-      {normalized && !results.length && <p className="muted" role="status">Ничего не найдено.</p>}
-      <div className="search-results">
-        {results.map((item) => {
-          const contents = (
-            <><Tile symbol={item.symbol} tone={item.tone} />
-              <span className="row-copy"><strong>{item.title}</strong><small>{item.label}</small></span>
-              <Icon name={item.kind === 'material' ? 'download' : 'chevron'} size={18} /></>
-          );
-          if (item.kind === 'book') return <a key={`book:${item.id}`} href={`#books/${item.id}`} onClick={close} className="search-result">{contents}</a>;
-          return item.kind === 'material' ? (
-            <a key={`material:${item.id}`} href={`/api/materials/${item.id}/file`} download className="search-result">{contents}</a>
-          ) : (
-            <button key={`${item.kind}:${item.id}`} className="search-result" type="button"
-              onClick={(event) => open(item.kind, item.id, event)}>{contents}</button>
-          );
-        })}
-      </div>
-    </>
-  );
-}
-
-function Notifications({ data, open }) {
-  const teacher = isTeacher(data);
-  const items = teacher ? data.submissions.filter((item) => item.score == null && !item.returned) : reviewedAssignments(data.assignments);
-  return items.length ? (
-    <div className="search-results">
-      {items.map((item) => {
-        const assignment = teacher ? data.assignments.find((entry) => entry.id === item.assignmentId) : item;
-        return (
-          <button className="search-result" type="button" key={item.id}
-            onClick={(event) => open(teacher ? 'grade-form' : 'feedback', item.id, event)}>
-            <Tile symbol={teacher ? 'review' : 'grade'} tone={teacher ? 'blue' : 'green'} />
-            <span className="row-copy">
-              <strong>{assignment.title}</strong>
-              <small>{teacher ? `${item.studentName} · ${day(item.submittedAt)}` : `${item.submission.returned ? 'Нужна доработка · ' : ''}${item.submission.feedbackRead ? 'Просмотрено' : 'Новое'} · ${day(item.submission.gradedAt)}`}</small>
-            </span>
-            <Icon name="chevron" size={18} />
-          </button>
-        );
-      })}
-    </div>
-  ) : <p className="muted">Уведомлений пока нет.</p>;
-}
-
-function EnrollmentForm({ data, mutate, busy }) {
-  const enrollment = data.enrollment;
-  const [mode, setMode] = useState(enrollment.mode);
-  return (
-    <MutationForm action="Сохранить формат" busy={busy} save={(form) => mutate('/enrollment', {
-      studentId: enrollment.studentId, mode, groupName: form.get('groupName') || '',
-    }, 'Формат занятий сохранён.', 'PUT')}>
-      <Field label="Формат занятий" type="select" name="mode" value={mode} onChange={(event) => setMode(event.target.value)}>
-        <option value="group">В группе</option><option value="individual">Индивидуально</option>
-      </Field>
-      {mode === 'group' && <Field label="Название группы" name="groupName" required maxLength={80} defaultValue={enrollment.groupName} />}
-    </MutationForm>
-  );
-}
-
 function Account({ data, switchRole, switching, roleError }) {
   const teacher = isTeacher(data);
   return (
@@ -428,9 +303,13 @@ function Account({ data, switchRole, switching, roleError }) {
       {!teacher && <div className="notice"><strong>Формат занятий</strong><p>{data.enrollment.mode === 'group' ? data.enrollment.groupName : 'Индивидуальные занятия'}</p></div>}
       {roleError && <p className="form-error" role="alert">{roleError}</p>}
       <div className="dialog-actions">
+        {data.user.registered ? <LogoutButton/> : <>
+        <a className="button primary" href="/?account=teacher">Регистрация преподавателя</a>
+        <a className="button secondary" href="/?account=login">Войти</a>
         <Button symbol="switch" disabled={switching} onClick={() => switchRole(teacher ? 'student' : 'teacher')}>
           {switching ? 'Переключаем…' : teacher ? 'Кабинет ученика' : 'Кабинет преподавателя'}
         </Button>
+        </>}
       </div>
     </>
   );
@@ -449,7 +328,7 @@ function Help({ close }) {
 }
 
 function dialogParts(dialog, data, actions) {
-  const { kind, id } = dialog;
+  const { kind, id, initialAudience } = dialog;
   const teacher = isTeacher(data);
   switch (kind) {
     case 'feedback': {
@@ -477,18 +356,21 @@ function dialogParts(dialog, data, actions) {
       return [lesson.title, `${platformName(lesson.platform)} · время по Астане`, <LessonDetails lesson={lesson} open={actions.open} teacher={teacher} />];
     }
     case 'assignment-form':
-      return ['Создать задание', 'Новое домашнее задание для курса HSK 1.', <AssignmentForm {...actions} />];
+      if (!teacher) break;
+      return ['Создать задание', 'Укажите срок сдачи и получателей.', <AssignmentForm initialAudience={initialAudience} data={data} {...actions} />];
     case 'material-form':
-      return ['Добавить материал', 'Файл появится в материалах курса.', <MaterialForm {...actions} />];
+      if (!teacher) break;
+      return ['Добавить материал', 'Файл появится в материалах курса.', <MaterialForm initialAudience={initialAudience} data={data} {...actions} />];
     case 'lesson-materials': {
       const lesson = data.lessons.find(item => item.id === id);
       if (!teacher || !lesson) break;
       return ['Материалы для подготовки', lesson.title, <PreparationForm lesson={lesson} materials={data.materials} {...actions} />];
     }
     case 'lesson-form': {
+      if (!teacher) break;
       const lesson = data.lessons.find((item) => item.id === id);
       return [lesson ? 'Редактировать урок' : 'Назначить урок', 'Время начала указывается по Астане.',
-        <LessonForm lesson={lesson} {...actions} />];
+        <LessonForm initialAudience={initialAudience} data={data} lesson={lesson} {...actions} />];
     }
     case 'grade-form': {
       const submission = data.submissions.find((item) => item.id === id);
@@ -497,16 +379,35 @@ function dialogParts(dialog, data, actions) {
       return [assignment.title, `${submission.studentName} · ${day(submission.submittedAt)}`,
         <GradeForm key={submissionVersion(submission)} submission={submission} assignment={assignment} {...actions} />];
     }
-    case 'search':
-      return ['Поиск по курсу', 'Найдите задания, книги, материалы и онлайн-уроки.', <Search data={data} {...actions} />];
-    case 'notifications':
-      return ['Уведомления', teacher ? 'Работы учеников, которые ждут проверки.' : 'Последние результаты проверки работ.',
-        <Notifications data={data} {...actions} />];
-    case 'enrollment':
+    case 'group-form': {
       if (!teacher) break;
-      return ['Формат занятий', data.enrollment.studentName, <EnrollmentForm data={data} {...actions} />];
+      const group = data.groups?.find(g => g.id === id);
+      if (id != null && !group) break;
+      return [group ? 'Редактировать группу' : 'Создать группу', 'Настройки и участники группы.',
+        <GroupForm group={group} data={data} {...actions} />];
+    }
+    case 'course-form': {
+      if (!teacher) break;
+      const course = data.courses?.find(c => c.id === id);
+      if (id != null && !course) break;
+      return [course ? 'Редактировать курс' : 'Создать курс', 'Программа курса и состав участников.',
+        <CourseForm course={course} data={data} {...actions} />];
+    }
+    case 'course': {
+      const course = data.courses?.find(c => c.id === id);
+      if (!course) break;
+      return [course.name, 'Учебный курс', <CourseDetails course={course} data={data} open={actions.open} />];
+    }
+    case 'student':
+    case 'student-groups': {
+      const student = data.students?.find(s => s.studentId === id);
+      if (!teacher || !student) break;
+      if (kind === 'student-groups') return ['Группы ученика', student.studentName,
+        <StudentGroupsForm student={student} data={data} {...actions} />];
+      return [student.studentName, 'Профиль ученика', <StudentDetails student={student} data={data} open={actions.open} />];
+    }
     case 'account':
-      return ['Профиль', 'Демонстрационный кабинет EduBright.', <Account data={data} {...actions} />];
+      return ['Профиль', data.user.registered ? 'Личный кабинет EduBright.' : 'Демонстрационный кабинет EduBright.', <Account data={data} {...actions} />];
     case 'help':
       return ['Помощь', 'Как пользоваться кабинетом EduBright.', <Help {...actions} />];
     default:
