@@ -1,0 +1,15 @@
+@import "tailwindcss" source(none);
+@source "./components/ui/fernly-project-dashboard.tsx";
+@source "./components/ui/fernly-demo.tsx";
+@source "./components/ui/dashboard-motion.tsx";
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-ring: var(--ring);
+}

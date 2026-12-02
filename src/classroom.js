@@ -9,6 +9,7 @@ const dateInput = new Intl.DateTimeFormat('sv-SE', {
 
 export const studentNav = [
   ['overview', 'dashboard', 'Обзор'],
+  ['courses', 'book', 'Курсы'],
   ['assignments', 'assignment', 'Домашние задания'],
   ['materials', 'folder', 'Материалы курса'],
   ['lessons', 'calendar', 'Расписание'],
@@ -20,7 +21,12 @@ export const studentNav = [
   ['settings', 'sun', 'Настройки'],
 ];
 
-export const teacherNav = studentNav.filter(([id]) => id !== 'achievements' && id !== 'progress').map((item) => item[0] === 'grades' ? ['grades', 'review', 'Проверка работ'] : item);
+export const teacherNav = [
+  ...studentNav.filter(([id]) => !['achievements', 'progress'].includes(id))
+    .map(item => item[0] === 'grades' ? ['grades', 'review', 'Проверка работ'] : item),
+  ['students', 'user', 'Ученики'],
+  ['groups', 'users', 'Группы'],
+];
 export const day = (value) => dayFormat.format(new Date(value));
 export const shortDay = (value) => shortDayFormat.format(new Date(value)).replace(/\.$/, '');
 export const time = (value) => clockFormat.format(new Date(value));
@@ -36,7 +42,7 @@ export const isUpcoming = (lesson) => Date.parse(lesson.startsAt) + lesson.durat
 
 export function routeFromLocation() {
   const hash = window.location.hash.slice(1);
-  return /^books\/[1-9]\d*(?:\/at\/\d+)?$/.test(hash) || studentNav.some(([id]) => id === hash) ? hash : 'overview';
+  return /^books\/[1-9]\d*(?:\/at\/\d+)?$/.test(hash) || teacherNav.some(([id]) => id === hash) || studentNav.some(([id]) => id === hash) ? hash : 'overview';
 }
 
 export function assignmentState(assignment) {
