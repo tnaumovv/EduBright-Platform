@@ -1,3 +1,4 @@
+import { RiseTitle } from "./components/ui/dashboard-motion";
 import { rememberBook, savedPage } from './reading-progress.js';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
@@ -55,7 +56,7 @@ function ReaderDialog({ title, description, dismiss, children, busy = false, wor
 }
 
 function Heading({ title, children, action }) {
-  return <header className="page-heading rd-heading"><div><h1 className="page-title">{title}</h1><p className="page-subtitle">{children}</p></div>{action}</header>;
+  return <header className="page-heading rd-heading"><div><RiseTitle className="page-title" text={title} /><p className="page-subtitle">{children}</p></div>{action}</header>;
 }
 
 function InfoBox({ title, children }) {
