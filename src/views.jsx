@@ -1,3 +1,7 @@
+import { AcademicPage } from './academic-pages';
+import { audienceLabel } from './course-groups';
+import { motion } from "motion/react";
+import { MagneticButton, RiseTitle } from "./components/ui/dashboard-motion";
 import { waitingSubmissions } from './teacher-agenda.js';
 import { Icon } from './icons.jsx';
 import {
@@ -25,10 +29,11 @@ const lessonFilters = [['upcoming', 'Предстоящие'], ['past', 'Про�
 const reviewFilters = [['pending', 'На проверке'], ['revision', 'На доработке'], ['graded', 'Проверено']];
 
 export function Button({ children, symbol, kind = 'secondary', className = '', ...props }) {
+  const Control = kind === 'primary' ? MagneticButton : 'button';
   return (
-    <button type="button" className={`button ${kind} ${className}`.trim()} {...props}>
+    <Control type="button" className={`button ${kind} ${className}`.trim()} {...props}>
       {symbol && <Icon name={symbol} size={17} />}{children}
-    </button>
+    </Control>
   );
 }
 
@@ -79,16 +84,16 @@ function LessonAction({ lesson, teacher, open }) {
 }
 
 function Heading({ title, subtitle, trailing }) {
-  return <div className="page-heading"><div><h1 className="page-title">{title}</h1><p className="page-subtitle">{subtitle}</p></div>{trailing}</div>;
+  return <div className="page-heading"><div><RiseTitle className="page-title" text={title} /><p className="page-subtitle">{subtitle}</p></div>{trailing}</div>;
 }
 
-function AssignmentRow({ item, teacher, open }) {
+function AssignmentRow({ data, item, teacher, open }) {
   const tones = { revision: 'rose', open: 'rose', overdue: 'rose', submitted: 'blue', graded: 'green' };
   return (
     <li>
       <button className="row assignment-row" type="button" onClick={(event) => open('assignment', item.id, event)}>
         <Tile symbol="assignment" tone={teacher ? 'neutral' : tones[assignmentState(item)]} />
-        <span className="row-copy"><strong>{item.title}</strong><small>{item.module} · до {shortDay(item.dueAt)}</small></span>
+        <span className="row-copy"><strong>{item.title}</strong><small>{item.module} · до {shortDay(item.dueAt)}{teacher && ' · ' + audienceLabel(data, item.audience)}</small></span>
         {teacher ? <span className="row-date">{item.maxScore} баллов</span> : item.submission?.score != null
           ? <span className="status green">{item.submission.score} / {item.maxScore}</span> : <Status assignment={item} />}
         <span className="row-chevron"><Icon name="chevron" size={16} /></span>
@@ -97,10 +102,10 @@ function AssignmentRow({ item, teacher, open }) {
   );
 }
 
-function AssignmentList({ items, teacher, open }) {
+function AssignmentList({ data, items, teacher, open }) {
   return (
     <ul className="rows">
-      {items.map((item) => <AssignmentRow key={item.id} item={item} teacher={teacher} open={open} />)}
+      {items.map((item) => <AssignmentRow data={data} key={item.id} item={item} teacher={teacher} open={open} />)}
     </ul>
   );
 }
@@ -111,7 +116,7 @@ function bytes(size) {
     : (size / (1024 * 1024)).toFixed(1).replace('.', ',') + ' МБ';
 }
 
-function MaterialCard({ item }) {
+function MaterialCard({ item, data }) {
   return (
     <article className="panel material-card">
       <div className="material-top">
@@ -125,6 +130,7 @@ function MaterialCard({ item }) {
           <Icon name="download" size={19} />
         </a>
       </div>
+      {isTeacher(data) && <p className="recipient-summary">{audienceLabel(data,item.audience)}</p>}
       {item.description && <p className="material-description">{item.description}</p>}
     </article>
   );
@@ -139,7 +145,7 @@ function FilterTabs({ tabs, selected, onChange }) {
     <div className="filter-tabs" role="group" aria-label="Фильтр">
       {tabs.map(([id, label]) => (
         <button type="button" key={id} className={`filter-tab${id === selected ? ' active' : ''}`}
-          aria-pressed={id === selected} onClick={() => onChange(id)}>{label}</button>
+          aria-pressed={id === selected} onClick={() => onChange(id)}>{id === selected && <motion.span className="filter-selected" layoutId="course-filter" transition={{ type: "spring", stiffness: 420, damping: 34 }} />}{label}</button>
       ))}
     </div>
   );
@@ -154,12 +160,12 @@ function AssignmentsPage({ data, filter, onFilter, open }) {
   return (
     <>
       <Heading title="Домашние задания"
-        subtitle={teacher ? 'Публикуйте задания для курса HSK 1.' : 'Отправляйте работы и следите за их проверкой.'}
+        subtitle={teacher ? 'Назначайте задания курсам, группам и отдельным ученикам.' : 'Отправляйте работы и следите за их проверкой.'}
         trailing={teacher && <Button symbol="plus" kind="primary" onClick={(event) => open('assignment-form', null, event)}>Создать задание</Button>} />
       <section className="panel page-panel">
         <SectionHeader title="Задания курса" icon="assignment" />
         {!teacher && <FilterTabs tabs={assignmentFilters} selected={filter} onChange={onFilter} />}
-        {items.length ? <AssignmentList items={items} teacher={teacher} open={open} />
+        {items.length ? <AssignmentList data={data} items={items} teacher={teacher} open={open} />
           : <Empty title="Заданий пока нет">В этом разделе появятся задания с выбранным статусом.</Empty>}
       </section>
     </>
@@ -172,7 +178,7 @@ function MaterialsPage({ data, open }) {
       <Heading title="Материалы курса" subtitle="Скачивайте конспекты и упражнения по китайскому языку."
         trailing={isTeacher(data) && <Button symbol="plus" kind="primary" onClick={(event) => open('material-form', null, event)}>Добавить материал</Button>} />
       {data.materials.length ? (
-        <div className="material-grid full-material-grid">{data.materials.map((item) => <MaterialCard key={item.id} item={item} />)}</div>
+        <div className="material-grid full-material-grid">{data.materials.map((item) => <MaterialCard data={data} key={item.id} item={item} />)}</div>
       ) : <Empty title="Материалов пока нет">Преподаватель сможет загрузить файлы для курса.</Empty>}
     </>
   );
@@ -194,7 +200,7 @@ function LessonsPage({ data, filter, onFilter, open }) {
           {items.map((lesson) => (
             <article className="panel lesson-tile" key={lesson.id}>
               <div className="card-heading"><Tile symbol="video" tone="rose" /><PlatformBadge platform={lesson.platform} /></div>
-              <h2>{lesson.title}</h2><p>{lesson.description}</p>
+              <h2>{lesson.title}</h2>{teacher && <p className="recipient-summary">{audienceLabel(data,lesson.audience)}</p>}<p>{lesson.description}</p>
               <div className="lesson-meta"><LessonDate lesson={lesson} /></div>
               <div className="lesson-bottom">
                 <LessonAction lesson={lesson} teacher={teacher} open={open} />
@@ -261,6 +267,12 @@ function ReviewsPage({ data, filter, onFilter, open }) {
 
 export function RouteView({ mutate, busy, data, route, filter, onFilter, open }) {
   switch (route) {
+    case 'groups':
+    case 'students':
+    case 'courses':
+      return route === 'courses' || isTeacher(data)
+        ? <AcademicPage route={route} data={data} open={open}/>
+        : <Overview data={data} open={open}/>;
     case 'settings': return <Settings key={data.user.id} data={data} open={open} mutate={mutate} busy={busy} />;
     case 'achievements':
     case 'progress': return isTeacher(data) ? <Overview data={data} open={open} /> : <LearningProgress data={data} route={route} open={open} />;
