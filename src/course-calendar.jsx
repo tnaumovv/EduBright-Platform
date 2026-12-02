@@ -52,7 +52,7 @@ export function CourseCalendar({ data, open }) {
             <button type="button" className="icon-button" onClick={() => changeMonth(1)} aria-label="Следующий месяц"><Icon name="chevron" size={16} /></button>
           </div>
         </div>
-        <div className="calendar-grid">
+        <div key={year + "-" + month} className="calendar-grid">
           {weekdays.map((label) => <span className="day-label" key={label}>{label}</span>)}
           {Array.from({length: weeks * 7}, (_, index) => {
             const cell = new Date(Date.UTC(year, month, index - offset + 1));
@@ -74,7 +74,7 @@ export function CourseCalendar({ data, open }) {
           <span><i className="event-dot" />Занятие</span><span><i className="event-dot tone-rose" />Срок сдачи</span>
         </div>
       </section>
-      <section className="panel calendar-events" aria-live="polite">
+      <section key={selected} className="panel calendar-events" aria-live="polite">
         <SectionHeader title={capitalize(fullDate.format(date))} icon="clock" />
         {items.length ? items.map((item) => <button type="button" className="item-row" key={item.kind + item.id}
           onClick={(event) => open(item.kind, item.id, event)}>
