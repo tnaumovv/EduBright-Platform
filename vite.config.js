@@ -8,6 +8,7 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   build: {
     rolldownOptions: {
+      input: { classroom: "index.html", fernly: "fernly.html" },
       output: {
         codeSplitting: {
           groups: [{ name: 'motion', test: /node_modules\/(framer-motion|motion-dom|motion-utils)\// }],
