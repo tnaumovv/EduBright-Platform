@@ -1,4 +1,6 @@
 @import "tailwindcss";
+@source not "./components/ui/fernly-project-dashboard.tsx";
+@source not "./components/ui/fernly-demo.tsx";
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
