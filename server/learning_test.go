@@ -40,3 +40,14 @@ func TestReaderSegmentsKeepOriginalTextAndFindWords(t *testing.T) {
 	}
 	student.request("GET", "/api/pronunciation?word=123", "", nil, nil, 400)
 }
+
+func TestStudentSeesCurrentTeacherProfileName(t *testing.T) {
+	server := testServer(t)
+	student := signIn(t, server, roleStudent)
+	teacher := signIn(t, server, roleTeacher)
+	teacher.json("PUT", "/api/profile", map[string]string{"firstName": "Айжан", "lastName": "Ли"}, 200)
+	classroom := readJSON[classroomState](t, student.request("GET", "/api/classroom", "", nil, nil, 200))
+	if classroom.Enrollment.TeacherName != "Айжан Ли" {
+		t.Fatalf("unexpected teacher name: %q", classroom.Enrollment.TeacherName)
+	}
+}
