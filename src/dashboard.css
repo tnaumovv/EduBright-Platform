@@ -5,11 +5,14 @@
   --surface-shadow: 0 1px 3px #11213a09, 0 12px 28px -23px #11213a45;
   --dashboard-ease: cubic-bezier(.22,1,.36,1);
 }
-html[data-theme=dark] { --desk: var(--canvas); --board: #0d1d30; --surface-shadow: 0 4px 18px #03102129; }
+html[data-theme=dark] {
+  --desk: var(--canvas);
+  --board: var(--canvas);
+  --surface-shadow: 0 0 0 1px var(--line);
+}
 body { background: var(--desk); }
 .app-shell { max-width: 1680px; margin: auto; padding: 14px; gap: 14px; }
 .app-shell > .sidebar, .topbar, .content { border: 0; border-radius: 26px; background: var(--board); }
-html[data-theme=dark] .content { background: var(--canvas); }
 .app-shell > .sidebar { top: 14px; height: calc(100dvh - 28px); box-shadow: none; }
 .workspace { min-height: calc(100dvh - 28px); }
 .topbar { top: 8px; padding: 10px 16px; margin-bottom: 14px; box-shadow: var(--surface-shadow); }
@@ -133,6 +136,23 @@ html[data-theme=dark] .content { background: var(--canvas); }
 .lesson-preparation { display: grid; gap: 12px; }
 .lesson-preparation .teacher-prep { border: none; padding: 0; }
 .lesson-preparation .teacher-file { color: var(--ink); }
+html[data-theme=dark] :is(.app-shell > .sidebar, .topbar) {
+  background: var(--rail);
+}
+html[data-theme=dark] :is(.featured-lesson, .student-next, .teacher-lesson) {
+  background: repeating-radial-gradient(ellipse at 98% 118%, transparent 0 21px, #fff1 22px 23px, transparent 24px 29px),
+    linear-gradient(112deg, var(--sheet), var(--sheet-soft));
+}
+html[data-theme=dark] .course-metric:first-child {
+  background: var(--sheet);
+}
+html[data-theme=dark] .course-metric:first-child small {
+  color: var(--muted);
+}
+html[data-theme=dark] .course-metric:first-child .metric-arrow {
+  background: var(--rose-fill);
+  color: var(--rose-text);
+}
 @media(max-width:760px) {
   .featured-lesson,.student-followup { flex-direction: column; align-items: stretch; }
   .featured-lesson { gap: 17px; }

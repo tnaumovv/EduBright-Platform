@@ -24,7 +24,7 @@
   background: var(--sheet-soft); color: var(--ink); font-size: 14px; outline: 0;
   box-shadow: 0 14px 42px -14px #0d244740, 0 2px 7px #11213a0a; transform-origin: var(--transform-origin);
 }
-html[data-theme=dark] .header-tray { box-shadow: 0 16px 40px #02091473; }
+html[data-theme=dark] .header-tray { box-shadow: 0 16px 40px #000b; }
 .header-inset { border: 1px solid var(--line); border-radius: 16px; background: var(--sheet); padding: 4px; }
 .header-identity, .notification-heading { display: flex; align-items: center; gap: 10px; padding: 9px 8px; }
 .header-identity .profile-avatar { width: 40px; height: 40px; }
