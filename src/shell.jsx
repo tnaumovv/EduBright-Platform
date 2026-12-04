@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 import { motion, AnimatePresence } from "motion/react";
 import { UserDropdown } from './components/ui/user-dropdown';
 import { useTheme, setTheme } from './theme.js';
@@ -9,7 +10,7 @@ import { Icon } from './icons.jsx';
 function ThemeSwitch() {
   const theme = useTheme();
   const dark = theme === 'dark';
-  const label = dark ? 'Включить светлую тему' : 'Включить тёмную тему';
+  const label = dark ? t("Включить светлую тему") : t("Включить тёмную тему");
   function toggle() {
     const next = dark ? 'light' : 'dark';
     setTheme(next);
@@ -29,14 +30,14 @@ const mobileItems = [
 export function MobileNav({ route, onMenu, menuButton, menuOpen = false }) {
   const current = route.split('/')[0];
   return (
-    <nav className="mobile-nav" aria-label="Основная навигация">
+    <nav className="mobile-nav" aria-label={t("Основная навигация")}>
       {mobileItems.map(([id, icon, label]) => (
         <a key={id} href={`#${id}`} className={`mobile-link${id === current ? ' active' : ''}`}
-          aria-current={id === current ? 'page' : undefined}>{id === current && <motion.span className="mobile-selected" layoutId="mobile-selected" transition={{ type: "spring", stiffness: 410, damping: 35 }} />}<Icon name={icon} size={19} />{label}</a>
+          aria-current={id === current ? 'page' : undefined}>{id === current && <motion.span className="mobile-selected" layoutId="mobile-selected" transition={{ type: "spring", stiffness: 410, damping: 35 }} />}<Icon name={icon} size={19} />{t(label)}</a>
       ))}
       <button type="button" className={`mobile-link${mobileItems.some(([id]) => id === current) ? '' : ' active'}`}
         aria-haspopup="dialog" aria-expanded={menuOpen} aria-controls="mobile-navigation" ref={menuButton}
-        aria-label="Открыть меню" onClick={onMenu}><Icon name="menu" size={19} />Ещё</button>
+        aria-label={t("Открыть меню")} onClick={onMenu}><Icon name="menu" size={19} />{t("Ещё")}</button>
     </nav>
   );
 }
@@ -52,7 +53,7 @@ export function Topbar({ data, open, onError, onRefresh, shortcutsEnabled }) {
   }
   useEffect(() => {
     function keyDown(event) {
-      const editing = event.target.closest?.('input, textarea, select, [contenteditable="true"], [role="menu"]');
+      const editing = event.target.closest?.('input, textarea, [role="combobox"], [role="listbox"], [contenteditable="true"], [role="menu"]');
       if (shortcutsEnabled && !editing && event.key === '/' && !event.altKey && !event.ctrlKey && !event.metaKey) {
         event.preventDefault();
         setPanel('search');
