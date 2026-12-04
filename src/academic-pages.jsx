@@ -217,6 +217,7 @@ export function StudentDetails({ student, data, open }) {
   const materials = data.materials.filter(assignedDirectly);
   return <div className="academic-details">
     <div className="academic-fact"><span>{t("Электронная почта")}</span><strong>{student.email || t("Не указана")}</strong></div>
+    <button type="button" className="text-link" onClick={e => open('student-name', student.studentId, e)}>{t("Исправить имя ученика")}</button>
     <PublicationActions audience={{students: [student.studentId]}} name={student.studentName} open={open} />
     <ResourceSection title={t("Ближайшие индивидуальные уроки")} kind="lesson" symbol="calendar" items={lessons}
       empty={t("Предстоящих индивидуальных уроков нет.")} open={open} />

@@ -3,7 +3,7 @@ import { t } from './i18n.js';
 import { keepDialogOnSelectEscape } from "./components/ui/language-selector-dropdown";
 import { AudioPlayer } from './audio-player';
 import { CourseDetails, StudentDetails } from './academic-pages';
-import { GroupForm, CourseForm, StudentGroupsForm } from './academic-forms';
+import { GroupForm, CourseForm, StudentGroupsForm, StudentNameForm } from './academic-forms';
 import { Field, MutationForm } from './dialog-form';
 import { AudiencePicker } from './course-groups';
 import { LocalAudio, VoiceRecorder, isAudioFile } from './audio-homework.jsx';
@@ -372,9 +372,12 @@ function dialogParts(dialog, data, actions, liveData) {
       return [course.name, t("Учебный курс"), <CourseDetails course={course} data={data} open={actions.open} />];
     }
     case 'student':
+    case 'student-name':
     case 'student-groups': {
       const student = data.students?.find(s => s.studentId === id);
       if (!teacher || !student) break;
+      if (kind === 'student-name') return [t("Исправить имя ученика"), student.studentName,
+        <StudentNameForm student={student} {...actions} />];
       if (kind === 'student-groups') return [t("Группы ученика"), student.studentName,
         <StudentGroupsForm student={student} data={liveData} {...actions} />];
       return [student.studentName, t("Профиль ученика"), <StudentDetails student={student} data={data} open={actions.open} />];
