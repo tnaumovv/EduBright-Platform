@@ -147,6 +147,15 @@ func (a *app) submissionFile(w http.ResponseWriter, r apiRequest) error {
 	} else {
 		row = a.db.QueryRowContext(r.Context(), `SELECT file_name,file FROM submissions WHERE id=? AND assignment_id IN (`+visibleIDs("assignments", r.user)+`) AND (?='teacher' OR student_id=?)`, r.PathValue("id"), r.user.ID, r.user.Role, r.user.ID)
 	}
+	return serveRecording(w, r, row)
+}
+
+func (a *app) materialFile(w http.ResponseWriter, r apiRequest) error {
+	row := a.db.QueryRowContext(r.Context(), "SELECT file_name, file FROM materials WHERE id = ? AND id IN ("+visibleIDs("materials", r.user)+")", r.PathValue("id"), r.user.ID)
+	return serveRecording(w, r, row)
+}
+
+func serveRecording(w http.ResponseWriter, r apiRequest, row *sql.Row) error {
 	if r.URL.Query().Get("play") == "1" {
 		var name string
 		var contents []byte
@@ -165,11 +174,6 @@ func (a *app) submissionFile(w http.ResponseWriter, r apiRequest) error {
 		http.ServeContent(w, r.Request, name, time.Time{}, bytes.NewReader(contents))
 		return nil
 	}
-	return download(w, r, row)
-}
-
-func (a *app) materialFile(w http.ResponseWriter, r apiRequest) error {
-	row := a.db.QueryRowContext(r.Context(), "SELECT file_name, file FROM materials WHERE id = ? AND id IN ("+visibleIDs("materials", r.user)+")", r.PathValue("id"), r.user.ID)
 	return download(w, r, row)
 }
 
