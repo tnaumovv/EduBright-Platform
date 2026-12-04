@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 import { motion } from 'motion/react';
 import { ArrowUpRight } from 'lucide-react';
 import { CountUp, cardV } from './components/ui/dashboard-motion';
@@ -10,12 +11,12 @@ export function CourseSummary({ data }) {
     ? data.submissions.filter(work => work.score == null && !work.returned).length
     : assignments.filter(work => !work.submission || work.submission.returned).length;
   const cards = [
-    [teacher ? 'На проверке' : 'К выполнению', pending, teacher ? 'grades' : 'assignments', teacher ? 'Работы учеников' : 'Домашние задания'],
-    ['Предстоящие уроки', lessons.filter(isUpcoming).length, 'lessons', 'В расписании'],
-    [teacher ? 'Задания курса' : 'Получено оценок', teacher ? assignments.length : assignments.filter(a => a.submission?.score != null).length, teacher ? 'assignments' : 'grades', teacher ? 'Опубликовано' : 'Проверенные работы'],
-    ['Материалы', materials.length, 'materials', 'Файлы курса'],
+    [teacher ? t("На проверке") : t("К выполнению"), pending, teacher ? 'grades' : 'assignments', teacher ? t("Работы учеников") : t("Домашние задания")],
+    [t("Предстоящие уроки"), lessons.filter(isUpcoming).length, 'lessons', t("В расписании")],
+    [teacher ? t("Задания курса") : t("Получено оценок"), teacher ? assignments.length : assignments.filter(a => a.submission?.score != null).length, teacher ? 'assignments' : 'grades', teacher ? t("Опубликовано") : t("Проверенные работы")],
+    [t("Материалы"), materials.length, 'materials', t("Файлы курса")],
   ];
-  return <motion.section className="course-summary" aria-label="Курс в цифрах"
+  return <motion.section className="course-summary" aria-label={t("Курс в цифрах")}
     initial="hidden" animate="show" variants={{ show: { transition: { staggerChildren: .07, delayChildren: .08 } } }}>
     {cards.map(([title, value, route, caption]) => <motion.a key={title} href={'#' + route}
       className="course-metric" variants={cardV} whileHover={{ y: -4 }} whileTap={{ scale: .985 }}
