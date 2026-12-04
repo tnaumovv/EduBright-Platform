@@ -9,25 +9,22 @@ import (
 	"time"
 )
 
-func TestStudentReceivesCommittedGroupChanges(t *testing.T) {
-	srv := testServer(t)
-	teacher := signIn(t, srv, roleTeacher)
-	student := signIn(t, srv, roleStudent)
-	before := courseClassroom(student).Enrollment
+func openUpdates(t *testing.T, account browser, path string) func() {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
-	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+"/api/classroom/group-updates", nil)
+	t.Cleanup(cancel)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, account.server.URL+path, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	req.AddCookie(student.cookie)
-	res, err := srv.Client().Do(req)
+	req.AddCookie(account.cookie)
+	res, err := account.server.Client().Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer res.Body.Close()
+	t.Cleanup(func() { res.Body.Close() })
 	if res.StatusCode != http.StatusOK || res.Header.Get("Content-Type") != "text/event-stream" {
-		t.Fatal("student did not establish an event stream", res.Status)
+		t.Fatal("account did not establish an event stream", res.Status)
 	}
 	stream := bufio.NewReader(res.Body)
 	next := func() {
@@ -40,7 +37,16 @@ func TestStudentReceivesCommittedGroupChanges(t *testing.T) {
 			t.Fatal("incomplete event")
 		}
 	}
-	next()
+	next() // Every connection starts by catching up.
+	return next
+}
+
+func TestStudentReceivesCommittedGroupChanges(t *testing.T) {
+	srv := testServer(t)
+	teacher := signIn(t, srv, roleTeacher)
+	student := signIn(t, srv, roleStudent)
+	before := courseClassroom(student).Enrollment
+	next := openUpdates(t, student, "/api/classroom/group-updates")
 	id := readID(t, teacher.json("POST", "/api/groups", map[string]any{"name": "202", "members": []int{}}, 200))
 	next()
 	path := fmt.Sprintf("/api/students/%d/groups", before.StudentID)
