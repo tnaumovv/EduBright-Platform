@@ -1,0 +1,66 @@
+package main
+
+import (
+	"fmt"
+	"testing"
+	"time"
+)
+
+func TestEditingAndWithdrawingHomeworkPreservesGradesAndLateVersions(t *testing.T) {
+	srv := testServer(t)
+	teacher, student := signIn(t, srv, roleTeacher), signIn(t, srv, roleStudent)
+	past := time.Now().UTC().Add(-time.Hour).Format(isoDate)
+	future := time.Now().UTC().Add(time.Hour).Format(isoDate)
+	fields := map[string]any{"title": "Говорение", "module": "HSK", "description": "Запишите ответ", "dueAt": past, "maxScore": 10, "allowRecording": true, "strictDeadline": true}
+	id := readID(t, teacher.json("POST", "/api/assignments", fields, 201))
+	task := "/api/assignments/" + id.String()
+	idNum, _ := id.Int64()
+	find := func(b browser) assignment {
+		t.Helper()
+		room := readJSON[classroomState](t, b.request("GET", "/api/classroom", "", nil, nil, 200))
+		for _, item := range room.Assignments {
+			if item.ID == idNum {
+				return item
+			}
+		}
+		t.Fatalf("assignment %s missing", id)
+		return assignment{}
+	}
+
+	before := find(student)
+	if !before.AllowRecording || !before.StrictDeadline {
+		t.Fatal("publication settings missing")
+	}
+	student.upload(task+"/submit", "answer.webm", "audio", nil, 409)
+	delete(fields, "allowRecording")
+	fields["strictDeadline"] = false
+	teacher.json("PUT", task, fields, 200)
+	workID := readID(t, student.upload(task+"/submit", "answer.webm", "audio", nil, 201))
+	if work := find(student).Submission; work == nil || !work.Late {
+		t.Fatal("late submission missing")
+	}
+
+	fields["dueAt"] = future
+	teacher.json("PUT", task, fields, 200)
+	if !find(student).Submission.Late {
+		t.Fatal("editing deadline rewrote submitted work")
+	}
+	student.upload(task+"/submit", "second.wav", "recording", map[string]string{"version": "1"}, 201)
+	work := find(student).Submission
+	if work.Late || len(work.History) != 1 || !work.History[0].Late {
+		t.Fatal("replacement lost historical late status")
+	}
+	teacher.json("POST", "/api/submissions/"+workID.String()+"/grade", map[string]any{"score": 8, "version": 2}, 200)
+	fields["maxScore"] = 9
+	teacher.json("PUT", task, fields, 409)
+	student.request("DELETE", task, "", nil, nil, 403)
+	teacher.request("DELETE", task, "", nil, nil, 200)
+	after := find(student)
+	if !after.HistoryOnly || !after.Archived || *after.Submission.Score != 8 || after.MaxScore != 10 {
+		t.Fatalf("incorrect archive: %+v", after)
+	}
+	student.upload(task+"/submit", "third.wav", "third", nil, 404)
+	if got := readBody(t, student.request("GET", fmt.Sprintf("/api/submissions/%s/file?history=%d", workID, work.History[0].ID), "", nil, nil, 200)); got != "audio" {
+		t.Fatal("wrong archive file")
+	}
+}
