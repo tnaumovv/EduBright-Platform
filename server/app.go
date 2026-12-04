@@ -70,6 +70,7 @@ func newApp(dataPath, frontend string) (*app, error) {
 		db.Close()
 		return nil, err
 	}
+	registerRosterRoutes(a)
 	a.route("POST /api/session", "", a.startSession)
 	a.route("POST /api/register", "", a.register)
 	a.route("POST /api/login", "", a.login)

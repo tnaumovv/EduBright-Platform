@@ -8,6 +8,13 @@ import (
 	"slices"
 )
 
+func registerRosterRoutes(a *app) {
+	a.classroomMutation("POST /api/groups/{id}/archive", roleTeacher, a.archiveGroup)
+	a.classroomMutation("POST /api/courses/{id}/archive", roleTeacher, a.archiveCourse)
+	a.classroomMutation("POST /api/groups/{id}/restore", roleTeacher, a.restoreGroup)
+	a.classroomMutation("POST /api/courses/{id}/restore", roleTeacher, a.restoreCourse)
+}
+
 func initRoster(tx *sql.Tx) error {
 	var installed bool
 	if err := tx.QueryRow("SELECT EXISTS(SELECT 1 FROM pragma_table_info('course_groups') WHERE name='archived')").Scan(&installed); err != nil {
@@ -141,4 +148,33 @@ type archivedRoster struct {
 func readArchivedRoster(ctx context.Context, tx *sql.Tx, teacherID int64, table string) ([]archivedRoster, error) {
 	return queryList(ctx, tx, "SELECT id,name FROM "+table+" WHERE archived=1 AND teacher_id=? ORDER BY name,id",
 		func(rows *sql.Rows, item *archivedRoster) error { return rows.Scan(&item.ID, &item.Name) }, teacherID)
+}
+
+func (a *app) archiveGroup(w http.ResponseWriter, r apiRequest) error {
+	return a.setRosterStatus(w, r, "UPDATE course_groups SET archived=1,invite_code=NULL WHERE id=? AND teacher_id=? RETURNING id", "Группа не найдена.")
+}
+
+func (a *app) archiveCourse(w http.ResponseWriter, r apiRequest) error {
+	return a.setRosterStatus(w, r, "UPDATE courses SET archived=1 WHERE id=? AND teacher_id=? RETURNING id", "Курс не найден.")
+}
+
+func (a *app) restoreGroup(w http.ResponseWriter, r apiRequest) error {
+	return a.setRosterStatus(w, r, "UPDATE course_groups SET archived=0,invite_code=COALESCE(invite_code,'G-' || hex(randomblob(10))) WHERE id=? AND teacher_id=? RETURNING id", "Группа не найдена.")
+}
+
+func (a *app) restoreCourse(w http.ResponseWriter, r apiRequest) error {
+	return a.setRosterStatus(w, r, "UPDATE courses SET archived=0 WHERE id=? AND teacher_id=? RETURNING id", "Курс не найден.")
+}
+
+func (a *app) setRosterStatus(w http.ResponseWriter, r apiRequest, update, missing string) error {
+	var id int64
+	err := a.db.QueryRowContext(r.Context(), update, r.PathValue("id"), r.user.ID).Scan(&id)
+	if err == sql.ErrNoRows {
+		return apiError{404, missing}
+	}
+	if err != nil {
+		return err
+	}
+	writeID(w, http.StatusOK, id)
+	return nil
 }
