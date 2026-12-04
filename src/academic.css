@@ -96,7 +96,7 @@ html[data-theme='dark'] [data-accent='violet'] { --academic-fill: #35294c; --aca
 .academic-avatar { color: var(--blue-text); background: var(--blue-fill); width: 37px; height: 37px; border-radius: 50%; font-weight: 650; font-size: 13px; }
 .academic-directory { padding: 5px 19px 10px; }
 .academic-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 9px; padding: 15px 0; }
-.academic-search, .academic-filter select {
+.academic-search {
   min-height: 41px;
   border: 1px solid var(--strong-line);
   border-radius: 12px;
@@ -107,7 +107,7 @@ html[data-theme='dark'] [data-accent='violet'] { --academic-fill: #35294c; --aca
 .academic-search input { width: 100%; min-width: 0; min-height: 39px; background: transparent; color: var(--ink); font-size: 14px; }
 .academic-search:focus-within { outline: 2px solid var(--blue-text); outline-offset: 2px; }
 .academic-search input:focus-visible { outline: none; }
-.academic-filter select { max-width: 100%; padding-inline: 10px; color: var(--ink); font-size: 13px; }
+.academic-filter .choice-trigger { font-size: 13px; }
 .academic-filter { max-width: 100%; }
 .academic-directory-head, .academic-directory-row { display: grid; align-items: center; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) 16px; gap: 14px; width: 100%; text-align: left; padding: 10px 8px; }
 .academic-directory-head { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12px; }
