@@ -2,6 +2,8 @@ import { useSyncExternalStore } from 'react';
 
 const key = 'edubright-classroom-theme';
 const system = window.matchMedia('(prefers-color-scheme: dark)');
+const browserTheme = document.querySelector('meta[name="theme-color"]');
+const lightBrowserColor = browserTheme?.content;
 let localPreference;
 function preference() {
   if (localPreference) return localPreference;
@@ -13,7 +15,9 @@ function resolve() {
   return mode === 'dark' || mode === 'light' ? mode : system.matches ? 'dark' : 'light';
 }
 function apply() {
-  document.documentElement.dataset.theme = resolve();
+  const theme = resolve();
+  document.documentElement.dataset.theme = theme;
+  if (browserTheme) browserTheme.content = theme === 'dark' ? '#000000' : lightBrowserColor;
 }
 apply();
 system.addEventListener('change', apply);
