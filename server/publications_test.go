@@ -64,3 +64,28 @@ func TestEditingAndWithdrawingHomeworkPreservesGradesAndLateVersions(t *testing.
 		t.Fatal("wrong archive file")
 	}
 }
+
+func TestMaterialAndLessonWithdrawal(t *testing.T) {
+	srv := testServer(t)
+	teacher, student := signIn(t, srv, roleTeacher), signIn(t, srv, roleStudent)
+	original := readBody(t, student.request("GET", "/api/materials/1/file", "", nil, nil, 200))
+	teacher.json("PUT", "/api/materials/1", map[string]any{"title": "Первая версия", "description": "Описание"}, 200)
+	if got := readBody(t, student.request("GET", "/api/materials/1/file", "", nil, nil, 200)); got != original {
+		t.Fatal("metadata edit replaced the file")
+	}
+	teacher.request("DELETE", "/api/materials/1", "", nil, nil, 200)
+	student.request("GET", "/api/materials/1/file", "", nil, nil, 404)
+	teacher.request("DELETE", "/api/lessons/1", "", nil, nil, 200)
+	room := readJSON[classroomState](t, student.request("GET", "/api/classroom", "", nil, nil, 200))
+	for _, item := range room.Materials {
+		if item.ID == 1 {
+			t.Fatal("withdrawn material visible")
+		}
+	}
+	for _, item := range room.Lessons {
+		if item.ID == 1 {
+			t.Fatal("cancelled lesson visible")
+		}
+	}
+	teacher.json("PUT", "/api/lessons/1/materials", map[string]any{"materialIds": []int{2}}, 404)
+}
