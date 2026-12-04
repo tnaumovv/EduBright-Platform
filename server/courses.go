@@ -56,14 +56,14 @@ func initCourses(tx *sql.Tx) error {
 
 func readCourses(ctx context.Context, tx *sql.Tx, u user) ([]course, error) {
 	if u.Role == roleStudent {
-		return queryList(ctx, tx, `SELECT id,name,level,description FROM courses WHERE teacher_id=?
+		return queryList(ctx, tx, `SELECT id,name,level,description FROM courses WHERE archived=0 AND teacher_id=?
 			AND id IN (SELECT course_id FROM course_members WHERE student_id=?) ORDER BY name,id`,
 			func(row *sql.Rows, c *course) error { return row.Scan(&c.ID, &c.Name, &c.Level, &c.Description) }, u.TeacherID, u.ID)
 	}
 	return queryList(ctx, tx, `SELECT id,name,level,description,
-		CAST((SELECT json_group_array(group_id ORDER BY group_id) FROM course_group_links WHERE course_id=c.id) AS BLOB),
+		CAST((SELECT json_group_array(group_id ORDER BY group_id) FROM course_group_links WHERE course_id=c.id AND group_id IN (SELECT id FROM course_groups WHERE archived=0)) AS BLOB),
 		CAST((SELECT json_group_array(student_id ORDER BY student_id) FROM course_students WHERE course_id=c.id) AS BLOB)
-		FROM courses c WHERE teacher_id=? ORDER BY name,id`, func(row *sql.Rows, c *course) error {
+		FROM courses c WHERE archived=0 AND teacher_id=? ORDER BY name,id`, func(row *sql.Rows, c *course) error {
 		return row.Scan(&c.ID, &c.Name, &c.Level, &c.Description, &c.Groups, &c.Students)
 	}, u.ID)
 }

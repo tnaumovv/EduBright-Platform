@@ -208,7 +208,7 @@ func (a *app) classroom(w http.ResponseWriter, r apiRequest) error {
 	}
 	var groups []courseGroup
 	if isTeacher {
-		groups, err = queryList(ctx, tx, `SELECT g.id,g.name,g.level,g.topic,g.color,CASE WHEN EXISTS(SELECT 1 FROM accounts WHERE user_id=g.teacher_id) THEN g.invite_code ELSE '' END,(SELECT json_group_array(student_id) FROM group_members WHERE group_id=g.id) FROM course_groups g WHERE g.teacher_id=? ORDER BY g.name`, func(row *sql.Rows, g *courseGroup) error {
+		groups, err = queryList(ctx, tx, `SELECT g.id,g.name,g.level,g.topic,g.color,CASE WHEN EXISTS(SELECT 1 FROM accounts WHERE user_id=g.teacher_id) THEN g.invite_code ELSE '' END,(SELECT json_group_array(student_id) FROM group_members WHERE group_id=g.id) FROM course_groups g WHERE g.archived=0 AND g.teacher_id=? ORDER BY g.name`, func(row *sql.Rows, g *courseGroup) error {
 			var raw string
 			if err := row.Scan(&g.ID, &g.Name, &g.Level, &g.Topic, &g.Color, &g.InviteCode, &raw); err != nil {
 				return err

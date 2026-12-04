@@ -27,7 +27,7 @@ type enrollment struct {
 
 func readEnrollments(ctx context.Context, tx *sql.Tx, user user) ([]enrollment, error) {
 	return queryList(ctx, tx, `SELECT e.student_id,u.name,(SELECT json_group_array(json_object('id',g.id,'name',g.name,'level',g.level,'topic',g.topic) ORDER BY g.name,g.id)
- FROM course_groups g JOIN group_members gm ON gm.group_id=g.id WHERE gm.student_id=e.student_id AND g.teacher_id=e.teacher_id),teacher.name, COALESCE(a.email,'')
+ FROM course_groups g JOIN active_group_members gm ON gm.group_id=g.id WHERE gm.student_id=e.student_id AND g.teacher_id=e.teacher_id),teacher.name, COALESCE(a.email,'')
  FROM enrollments e JOIN users u ON u.id=e.student_id
  JOIN users teacher ON teacher.id=e.teacher_id LEFT JOIN accounts a ON a.user_id=e.student_id
  WHERE e.teacher_id=? AND (e.student_id=? OR ?='teacher') ORDER BY u.name,e.student_id`,
@@ -85,15 +85,23 @@ func (a *app) updateEnrollment(w http.ResponseWriter, r apiRequest) error {
 	if n == 0 {
 		return apiError{404, "Ученик не найден."}
 	}
-	if _, err = tx.Exec("DELETE FROM group_members WHERE student_id=?", id); err != nil {
+	if _, err = tx.Exec("DELETE FROM group_members WHERE student_id=? AND group_id IN (SELECT id FROM course_groups WHERE archived=0)", id); err != nil {
 		return err
 	}
 	if mode == "group" {
 		if _, err = tx.Exec("INSERT INTO course_groups(teacher_id,name) VALUES(?,?) ON CONFLICT DO NOTHING", r.user.ID, name); err != nil {
 			return err
 		}
-		if _, err = tx.Exec("INSERT INTO group_members SELECT id,? FROM course_groups WHERE teacher_id=? AND name=?", id, r.user.ID, name); err != nil {
+		result, err := tx.Exec("INSERT INTO group_members SELECT id,? FROM course_groups WHERE archived=0 AND teacher_id=? AND name=?", id, r.user.ID, name)
+		if err != nil {
 			return err
+		}
+		n, err := result.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return apiError{409, "Группа находится в архиве."}
 		}
 	}
 	if err = tx.Commit(); err != nil {
