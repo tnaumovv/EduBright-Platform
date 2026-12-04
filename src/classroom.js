@@ -1,8 +1,9 @@
+import { dateFormatter, serverMessage, t } from './i18n.js';
 const zone = 'Asia/Almaty';
-const dayFormat = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', timeZone: zone });
-const shortDayFormat = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', timeZone: zone });
-const longDayFormat = new Intl.DateTimeFormat('ru-RU', { weekday: 'long', day: 'numeric', month: 'long', timeZone: zone });
-const clockFormat = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit', timeZone: zone });
+const dayFormat = dateFormatter({ day: 'numeric', month: 'long', timeZone: zone });
+const shortDayFormat = dateFormatter({ day: 'numeric', month: 'short', timeZone: zone });
+const longDayFormat = dateFormatter({ weekday: 'long', day: 'numeric', month: 'long', timeZone: zone });
+const clockFormat = dateFormatter({ hour: '2-digit', minute: '2-digit', timeZone: zone });
 const dateInput = new Intl.DateTimeFormat('sv-SE', {
   year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: zone,
 });
@@ -81,7 +82,7 @@ export async function request(path, body, method = body === undefined ? 'GET' : 
   });
   const result = await response.json().catch(() => null);
   if (!response.ok || result === null) {
-    const error = new Error(result?.error || 'Не удалось связаться с кабинетом. Попробуйте ещё раз.');
+    const error = new Error(serverMessage(result?.error) || t("Не удалось связаться с кабинетом. Попробуйте ещё раз."));
     error.status = response.status;
     throw error;
   }
