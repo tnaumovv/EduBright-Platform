@@ -25,10 +25,10 @@ const (
 )
 
 type app struct {
-	groupChanges groupUpdates
-	db           *sql.DB
-	api          *http.ServeMux
-	frontend     fs.FS
+	classroomChanges classroomUpdates
+	db               *sql.DB
+	api              *http.ServeMux
+	frontend         fs.FS
 }
 
 type user struct {
@@ -74,28 +74,29 @@ func newApp(dataPath, frontend string) (*app, error) {
 	a.route("POST /api/register", "", a.register)
 	a.route("POST /api/login", "", a.login)
 	a.route("POST /api/logout", roleAny, a.logout)
-	a.route("PUT /api/profile", roleAny, a.updateProfile)
+	a.classroomMutation("PUT /api/profile", roleAny, a.updateProfile)
 	a.route("GET /api/classroom", roleAny, a.classroom)
-	a.route("GET /api/classroom/group-updates", roleStudent, a.watchGroups)
+	a.route("GET /api/classroom/updates", roleAny, a.watchClassroom)
+	a.route("GET /api/classroom/group-updates", roleStudent, a.watchClassroom)
 	a.route("POST /api/reader/segment", roleAny, a.segments)
 	a.route("GET /api/pronunciation", roleAny, a.pronounce)
-	a.route("POST /api/courses", roleTeacher, a.saveCourse)
-	a.route("PUT /api/courses/{id}", roleTeacher, a.saveCourse)
-	a.route("PUT /api/students/{id}/groups", roleTeacher, a.setStudentGroups)
-	a.route("POST /api/groups", roleTeacher, a.saveGroup)
-	a.route("PUT /api/groups/{id}", roleTeacher, a.saveGroup)
-	a.route("PUT /api/enrollment", roleTeacher, a.updateEnrollment)
-	a.route("POST /api/assignments", roleTeacher, a.createAssignment)
-	a.route("POST /api/assignments/{id}/submit", roleStudent, a.submitAssignment)
+	a.classroomMutation("POST /api/courses", roleTeacher, a.saveCourse)
+	a.classroomMutation("PUT /api/courses/{id}", roleTeacher, a.saveCourse)
+	a.classroomMutation("PUT /api/students/{id}/groups", roleTeacher, a.setStudentGroups)
+	a.classroomMutation("POST /api/groups", roleTeacher, a.saveGroup)
+	a.classroomMutation("PUT /api/groups/{id}", roleTeacher, a.saveGroup)
+	a.classroomMutation("PUT /api/enrollment", roleTeacher, a.updateEnrollment)
+	a.classroomMutation("POST /api/assignments", roleTeacher, a.createAssignment)
+	a.classroomMutation("POST /api/assignments/{id}/submit", roleStudent, a.submitAssignment)
 	a.route("GET /api/submissions/{id}/file", roleAny, a.submissionFile)
-	a.route("PUT /api/submissions/{id}/feedback-read", roleStudent, a.markFeedbackRead)
-	a.route("POST /api/submissions/{id}/return", roleTeacher, a.returnSubmission)
-	a.route("POST /api/submissions/{id}/grade", roleTeacher, a.gradeSubmission)
-	a.route("POST /api/materials", roleTeacher, a.createMaterial)
+	a.classroomMutation("PUT /api/submissions/{id}/feedback-read", roleStudent, a.markFeedbackRead)
+	a.classroomMutation("POST /api/submissions/{id}/return", roleTeacher, a.returnSubmission)
+	a.classroomMutation("POST /api/submissions/{id}/grade", roleTeacher, a.gradeSubmission)
+	a.classroomMutation("POST /api/materials", roleTeacher, a.createMaterial)
 	a.route("GET /api/materials/{id}/file", roleAny, a.materialFile)
-	a.route("POST /api/lessons", roleTeacher, a.saveLesson)
-	a.route("PUT /api/lessons/{id}/materials", roleTeacher, a.setLessonMaterials)
-	a.route("PUT /api/lessons/{id}", roleTeacher, a.saveLesson)
+	a.classroomMutation("POST /api/lessons", roleTeacher, a.saveLesson)
+	a.classroomMutation("PUT /api/lessons/{id}/materials", roleTeacher, a.setLessonMaterials)
+	a.classroomMutation("PUT /api/lessons/{id}", roleTeacher, a.saveLesson)
 	a.route("/", roleAny, func(http.ResponseWriter, apiRequest) error {
 		return apiError{http.StatusNotFound, "Страница недоступна."}
 	})

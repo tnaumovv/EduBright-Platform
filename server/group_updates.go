@@ -8,12 +8,12 @@ import (
 )
 
 // Only a refresh signal crosses this channel. Each account reads its own authorized classroom.
-type groupUpdates struct {
+type classroomUpdates struct {
 	mu        sync.Mutex
 	listeners map[chan struct{}]int64
 }
 
-func (updates *groupUpdates) notify(teacherID int64) {
+func (updates *classroomUpdates) notify(teacherID int64) {
 	updates.mu.Lock()
 	defer updates.mu.Unlock()
 	for changes, owner := range updates.listeners {
@@ -26,7 +26,7 @@ func (updates *groupUpdates) notify(teacherID int64) {
 	}
 }
 
-func (updates *groupUpdates) subscribe(teacherID int64) (chan struct{}, func()) {
+func (updates *classroomUpdates) subscribe(teacherID int64) (chan struct{}, func()) {
 	changes := make(chan struct{}, 1)
 	updates.mu.Lock()
 	if updates.listeners == nil {
@@ -41,8 +41,19 @@ func (updates *groupUpdates) subscribe(teacherID int64) (chan struct{}, func()) 
 	}
 }
 
-func (a *app) watchGroups(w http.ResponseWriter, r apiRequest) error {
-	changes, unsubscribe := a.groupChanges.subscribe(r.user.TeacherID)
+// The handler returns only after its changes have committed. A failed mutation sends no event.
+func (a *app) classroomMutation(pattern, role string, handle endpoint) {
+	a.route(pattern, role, func(w http.ResponseWriter, r apiRequest) error {
+		if err := handle(w, r); err != nil {
+			return err
+		}
+		a.classroomChanges.notify(r.user.TeacherID)
+		return nil
+	})
+}
+
+func (a *app) watchClassroom(w http.ResponseWriter, r apiRequest) error {
+	changes, unsubscribe := a.classroomChanges.subscribe(r.user.TeacherID)
 	defer unsubscribe()
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("X-Accel-Buffering", "no")

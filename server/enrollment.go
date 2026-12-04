@@ -99,7 +99,6 @@ func (a *app) updateEnrollment(w http.ResponseWriter, r apiRequest) error {
 	if err = tx.Commit(); err != nil {
 		return err
 	}
-	a.groupChanges.notify(r.user.ID)
 	writeID(w, http.StatusOK, int64(id))
 	return nil
 }

@@ -144,7 +144,6 @@ func (a *app) saveCourse(w http.ResponseWriter, r apiRequest) error {
 	if err = tx.Commit(); err != nil {
 		return err
 	}
-	a.groupChanges.notify(r.user.ID)
 	writeID(w, status, id)
 	return nil
 }
@@ -173,7 +172,6 @@ func (a *app) setStudentGroups(w http.ResponseWriter, r apiRequest) error {
 	if err = tx.Commit(); err != nil {
 		return err
 	}
-	a.groupChanges.notify(r.user.ID)
 	writeID(w, http.StatusOK, id)
 	return nil
 }
