@@ -97,6 +97,7 @@ func newApp(dataPath, frontend string) (*app, error) {
 	a.classroomMutation("POST /api/lessons", roleTeacher, a.saveLesson)
 	a.classroomMutation("PUT /api/lessons/{id}/materials", roleTeacher, a.setLessonMaterials)
 	a.classroomMutation("PUT /api/lessons/{id}", roleTeacher, a.saveLesson)
+	a.registerPublicationRoutes()
 	a.route("/", roleAny, func(http.ResponseWriter, apiRequest) error {
 		return apiError{http.StatusNotFound, "Страница недоступна."}
 	})

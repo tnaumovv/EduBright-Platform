@@ -105,7 +105,7 @@ type recipients struct {
 }
 
 // NULL denotes the whole course, including publications from before groups existed.
-func (a *app) publicationAudience(raw any, teacher int64) (any, error) {
+func publicationAudience(tx *sql.Tx, raw any, teacher int64, previous sql.NullString) (any, error) {
 	if raw == nil {
 		return nil, nil
 	}
@@ -127,19 +127,29 @@ func (a *app) publicationAudience(raw any, teacher int64) (any, error) {
 		return nil, apiError{400, "Выберите хотя бы один курс, группу или ученика."}
 	}
 	for _, set := range []struct {
-		ids   []int64
-		query string
+		ids          []int64
+		query        string
+		previousPath string
 	}{
-		{target.Courses, "SELECT count(*) FROM courses WHERE teacher_id=? AND id IN (SELECT value FROM json_each(?))"},
-		{target.Groups, "SELECT count(*) FROM course_groups WHERE teacher_id=? AND id IN (SELECT value FROM json_each(?))"},
-		{target.Students, "SELECT count(*) FROM enrollments WHERE teacher_id=? AND student_id IN (SELECT value FROM json_each(?))"},
+		{target.Courses, "SELECT count(*) FROM courses WHERE teacher_id=? AND id IN (SELECT value FROM json_each(?))", "$.courses"},
+		{target.Groups, "SELECT count(*) FROM course_groups WHERE teacher_id=? AND id IN (SELECT value FROM json_each(?))", "$.groups"},
+		{target.Students, "SELECT count(*) FROM enrollments WHERE teacher_id=? AND student_id IN (SELECT value FROM json_each(?))", ""},
 	} {
+		if len(set.ids) == 0 {
+			continue
+		}
 		ids, err := json.Marshal(set.ids)
 		if err != nil {
 			return nil, err
 		}
+		query := set.query
+		args := []any{teacher, string(ids)}
+		if set.previousPath != "" {
+			query += " AND (archived=0 OR id IN (SELECT value FROM json_each(?,?)))"
+			args = append(args, previous, set.previousPath)
+		}
 		var count int
-		if err = a.db.QueryRow(set.query, teacher, string(ids)).Scan(&count); err != nil {
+		if err = tx.QueryRow(query, args...).Scan(&count); err != nil {
 			return nil, err
 		}
 		if count != len(set.ids) {

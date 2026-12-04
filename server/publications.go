@@ -1,7 +1,11 @@
 package main
 
-import "database/sql"
+import (
+	"database/sql"
+	"net/http"
+)
 
+// Apply the schema change and backfill together so restarting cannot relabel later submissions.
 func initPublications(tx *sql.Tx) error {
 	var installed bool
 	if err := tx.QueryRow("SELECT EXISTS(SELECT 1 FROM pragma_table_info('assignments') WHERE name='archived')").Scan(&installed); err != nil || installed {
@@ -24,4 +28,76 @@ func initPublications(tx *sql.Tx) error {
  VALUES(OLD.id,OLD.file_name,OLD.file,OLD.comment,OLD.submitted_at,OLD.feedback,OLD.graded_at,OLD.late);
  END;`)
 	return err
+}
+
+func (a *app) registerPublicationRoutes() {
+	a.classroomMutation("PUT /api/assignments/{id}", roleTeacher, a.createAssignment)
+	a.classroomMutation("PUT /api/materials/{id}", roleTeacher, a.createMaterial)
+}
+
+func (a *app) withdrawPublication(table string) endpoint {
+	return func(w http.ResponseWriter, r apiRequest) error {
+		result, err := a.db.ExecContext(r.Context(), "UPDATE "+table+" SET archived=1 WHERE id=? AND teacher_id=?", r.PathValue("id"), r.user.ID)
+		if err != nil {
+			return err
+		}
+		count, err := result.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if count == 0 {
+			return apiError{404, "Публикация недоступна."}
+		}
+		writeJSON(w, http.StatusOK, true)
+		return nil
+	}
+}
+
+func optionalBool(fields map[string]any, key string) (any, error) {
+	value, provided := fields[key]
+	if !provided {
+		return nil, nil
+	}
+	if enabled, ok := value.(bool); ok {
+		return enabled, nil
+	}
+	return nil, apiError{400, "Проверьте настройки задания."}
+}
+
+// Validate recipients against the same snapshot used for the write.
+// An archived course or group can be retained only on a publication that already targets it.
+func (a *app) beginPublication(r apiRequest, table string, raw any) (*sql.Tx, any, error) {
+	tx, err := a.db.BeginTx(r.Context(), nil)
+	if err != nil {
+		return nil, nil, err
+	}
+	var previous sql.NullString
+	if r.Method == http.MethodPut {
+		err = tx.QueryRow("SELECT audience FROM "+table+" WHERE id=? AND teacher_id=? AND archived=0", r.PathValue("id"), r.user.ID).Scan(&previous)
+		if err != nil {
+			tx.Rollback()
+			if err == sql.ErrNoRows {
+				return nil, nil, apiError{404, "Публикация недоступна."}
+			}
+			return nil, nil, err
+		}
+	}
+	audience, err := publicationAudience(tx, raw, r.user.ID, previous)
+	if err != nil {
+		tx.Rollback()
+		return nil, nil, err
+	}
+	return tx, audience, nil
+}
+
+func commitPublication(w http.ResponseWriter, tx *sql.Tx, status int, row *sql.Row) error {
+	var id int64
+	if err := row.Scan(&id); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	writeID(w, status, id)
+	return nil
 }

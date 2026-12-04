@@ -33,15 +33,51 @@ func (a *app) createAssignment(w http.ResponseWriter, r apiRequest) error {
 	if err != nil {
 		return err
 	}
-	audience, err := a.publicationAudience(r.fields["audience"], r.user.ID)
+	tx, audience, err := a.beginPublication(r, "assignments", r.fields["audience"])
 	if err != nil {
 		return err
 	}
-	result, err := a.db.ExecContext(r.Context(), `
-		INSERT INTO assignments (title, module, description, due_at, max_score, created_at, teacher_id,audience)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-	`, title, module, description, due, maxScore, time.Now().UTC().Format(isoDate), r.user.ID, audience)
-	return created(w, result, err)
+	defer tx.Rollback()
+	strict, err := optionalBool(r.fields, "strictDeadline")
+	if err != nil {
+		return err
+	}
+	recording, err := optionalBool(r.fields, "allowRecording")
+	if err != nil {
+		return err
+	}
+	if r.Method == http.MethodPut {
+		var oldMax int
+		var graded bool
+		err = tx.QueryRow(`SELECT max_score, EXISTS(SELECT 1 FROM submissions WHERE assignment_id=assignments.id AND score IS NOT NULL)
+			FROM assignments WHERE id=? AND teacher_id=? AND archived=0`, r.PathValue("id"), r.user.ID).Scan(&oldMax, &graded)
+		if errors.Is(err, sql.ErrNoRows) {
+			return apiError{404, "Задание недоступно."}
+		}
+		if err != nil {
+			return err
+		}
+		if oldMax != maxScore && graded {
+			return apiError{409, "Нельзя изменить максимальный балл после выставления оценки."}
+		}
+		_, provided := r.fields["audience"]
+		_, err = tx.Exec(`UPDATE assignments SET title=?, module=?, description=?, due_at=?, max_score=?,
+			audience=CASE WHEN ? THEN ? ELSE audience END, strict_deadline=COALESCE(?,strict_deadline),
+			allow_recording=COALESCE(?,allow_recording) WHERE id=?`, title, module, description, due, maxScore, provided, audience, strict, recording, r.PathValue("id"))
+		if err != nil {
+			return err
+		}
+		if err = tx.Commit(); err != nil {
+			return err
+		}
+		writeJSON(w, http.StatusOK, true)
+		return nil
+	}
+	row := tx.QueryRowContext(r.Context(), `
+		INSERT INTO assignments (title, module, description, due_at, max_score, created_at, teacher_id,audience,strict_deadline,allow_recording)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?,0),COALESCE(?,0)) RETURNING id
+	`, title, module, description, due, maxScore, time.Now().UTC().Format(isoDate), r.user.ID, audience, strict, recording)
+	return commitPublication(w, tx, http.StatusCreated, row)
 }
 
 func (a *app) submitAssignment(w http.ResponseWriter, r apiRequest) error {
@@ -113,9 +149,18 @@ func (a *app) gradeSubmission(w http.ResponseWriter, r apiRequest) error {
 }
 
 func (a *app) createMaterial(w http.ResponseWriter, r apiRequest) error {
-	file, fields, err := readUpload(w, r.Request)
-	if err != nil {
-		return err
+	fields := r.fields
+	var file uploadedFile
+	if r.Method == http.MethodPost || fields == nil {
+		uploaded, values, err := readUpload(w, r.Request)
+		if err != nil {
+			return err
+		}
+		file = uploaded
+		fields = make(map[string]any, len(values))
+		for key, value := range values {
+			fields[key] = value
+		}
 	}
 	title, err := textField(fields["title"], "Название", 120, false)
 	if err != nil {
@@ -125,18 +170,22 @@ func (a *app) createMaterial(w http.ResponseWriter, r apiRequest) error {
 	if err != nil {
 		return err
 	}
-	var raw any
-	if value, present := fields["audience"]; present {
-		raw = value
-	}
-	audience, err := a.publicationAudience(raw, r.user.ID)
+	raw, provided := fields["audience"]
+	tx, audience, err := a.beginPublication(r, "materials", raw)
 	if err != nil {
 		return err
 	}
-	result, err := a.db.ExecContext(r.Context(), `
-		INSERT INTO materials (title, description, file_name, file, created_at, teacher_id,audience) VALUES (?, ?, ?, ?, ?, ?, ?)
+	defer tx.Rollback()
+	if r.Method == http.MethodPut {
+		row := tx.QueryRowContext(r.Context(), `UPDATE materials SET title=?,description=?,
+			file_name=COALESCE(NULLIF(?,''),file_name),file=COALESCE(?,file), audience=CASE WHEN ? THEN ? ELSE audience END
+			WHERE id=? AND teacher_id=? AND archived=0 RETURNING id`, title, description, file.name, file.contents, provided, audience, r.PathValue("id"), r.user.ID)
+		return commitPublication(w, tx, http.StatusOK, row)
+	}
+	row := tx.QueryRowContext(r.Context(), `
+		INSERT INTO materials (title, description, file_name, file, created_at, teacher_id,audience) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id
 	`, title, description, file.name, file.contents, time.Now().UTC().Format(isoDate), r.user.ID, audience)
-	return created(w, result, err)
+	return commitPublication(w, tx, http.StatusCreated, row)
 }
 
 func (a *app) submissionFile(w http.ResponseWriter, r apiRequest) error {
@@ -225,30 +274,23 @@ func (a *app) saveLesson(w http.ResponseWriter, r apiRequest) error {
 		return err
 	}
 	rawAudience, provided := r.fields["audience"]
-	audience, err := a.publicationAudience(rawAudience, r.user.ID)
+	tx, audience, err := a.beginPublication(r, "lessons", rawAudience)
 	if err != nil {
 		return err
 	}
 	ctx := r.Context()
+	defer tx.Rollback()
 	if r.Method == http.MethodPut {
-		var id int64
-		err := a.db.QueryRowContext(ctx, `
+		row := tx.QueryRowContext(ctx, `
 			UPDATE lessons SET title = ?, description = ?, platform = ?, starts_at = ?, duration = ?, url = ?, audience=CASE WHEN ? THEN ? ELSE audience END
-			WHERE id = ? AND teacher_id=? RETURNING id
-		`, title, description, platform, startsAt, duration, url, provided, audience, r.PathValue("id"), r.user.ID).Scan(&id)
-		if errors.Is(err, sql.ErrNoRows) {
-			return apiError{http.StatusNotFound, "Урок недоступен."}
-		}
-		if err != nil {
-			return err
-		}
-		writeID(w, http.StatusOK, id)
-		return nil
+			WHERE id = ? AND teacher_id=? AND archived=0 RETURNING id
+		`, title, description, platform, startsAt, duration, url, provided, audience, r.PathValue("id"), r.user.ID)
+		return commitPublication(w, tx, http.StatusOK, row)
 	}
-	result, err := a.db.ExecContext(ctx, `
-		INSERT INTO lessons (title, description, platform, starts_at, duration, url, teacher_id,audience) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+	row := tx.QueryRowContext(ctx, `
+		INSERT INTO lessons (title, description, platform, starts_at, duration, url, teacher_id,audience) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
 	`, title, description, platform, startsAt, duration, url, r.user.ID, audience)
-	return created(w, result, err)
+	return commitPublication(w, tx, http.StatusCreated, row)
 }
 
 func created(w http.ResponseWriter, result sql.Result, err error) error {
