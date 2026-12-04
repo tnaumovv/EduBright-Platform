@@ -18,8 +18,11 @@ type course struct {
 
 func initCourses(tx *sql.Tx) error {
 	var installed bool
-	if err := tx.QueryRow("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='courses')").Scan(&installed); err != nil || installed {
+	if err := tx.QueryRow("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='courses')").Scan(&installed); err != nil {
 		return err
+	}
+	if installed {
+		return initRoster(tx)
 	}
 	_, err := tx.Exec(`
 		ALTER TABLE course_groups ADD COLUMN level TEXT NOT NULL DEFAULT '';
@@ -45,7 +48,10 @@ func initCourses(tx *sql.Tx) error {
 			UNION ALL
 			SELECT links.course_id, gm.student_id FROM course_group_links links JOIN group_members gm ON gm.group_id=links.group_id;
 	`)
-	return err
+	if err != nil {
+		return err
+	}
+	return initRoster(tx)
 }
 
 func readCourses(ctx context.Context, tx *sql.Tx, u user) ([]course, error) {
