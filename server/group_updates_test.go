@@ -64,3 +64,28 @@ func TestStudentReceivesCommittedGroupChanges(t *testing.T) {
 		t.Fatalf("old group after removal: %+v", removed)
 	}
 }
+
+func TestClassroomUpdatesForTeacherAndStudent(t *testing.T) {
+	srv := testServer(t)
+	teacher := signIn(t, srv, roleTeacher)
+	student := signIn(t, srv, roleStudent)
+	teacherEvent := openUpdates(t, teacher, "/api/classroom/updates")
+	studentEvent := openUpdates(t, student, "/api/classroom/updates")
+	both := func() {
+		t.Helper()
+		teacherEvent()
+		studentEvent()
+	}
+	assignment := map[string]any{"title": "Практика", "module": "Тоны", "description": "Запишите слоги.", "dueAt": "2030-04-01T13:00:00Z", "maxScore": 10}
+	id := readID(t, teacher.json("POST", "/api/assignments", assignment, 201)).String()
+	both()
+	assignment["title"] = "Практика 2"
+	teacher.json("PUT", "/api/assignments/"+id, assignment, 200)
+	both()
+	submission := readID(t, student.upload("/api/assignments/"+id+"/submit", "answer.txt", "Ответ", map[string]string{"fileName": "answer.txt"}, 201)).String()
+	both()
+	teacher.json("POST", "/api/submissions/"+submission+"/grade", map[string]any{"score": 8}, 200)
+	both()
+	teacher.request("DELETE", "/api/assignments/"+id, "", nil, nil, 200)
+	both()
+}
