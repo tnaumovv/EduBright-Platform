@@ -1,3 +1,4 @@
+import { useFormDraft } from './dialog-draft';
 import { t } from './i18n.js';
 import { SelectField } from "./components/ui/language-selector-dropdown";
 import { useRef, useState } from 'react';
@@ -27,9 +28,10 @@ function FormActions({ action, pending, error }) {
   );
 }
 
-export function MutationForm({ action, busy, children, save }) {
+export function MutationForm({ action, busy, children, save, hasDraft = false }) {
   const [error, setError] = useState('');
   const submitted = useRef(false);
+  const {form} = useFormDraft(hasDraft);
 
   async function submit(event) {
     event.preventDefault();
@@ -46,7 +48,7 @@ export function MutationForm({ action, busy, children, save }) {
   }
 
   return (
-    <form className="form-stack" onSubmit={submit} aria-busy={busy}>
+    <form ref={form} className="form-stack" onSubmit={submit} aria-busy={busy}>
       {children}
       <FormActions action={action} pending={busy} error={error} />
     </form>

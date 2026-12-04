@@ -33,6 +33,7 @@ function App() {
   const menuButton = useRef(null);
   const focusOrigin = useRef(null);
   const activeDialog = useRef(null);
+  const draftCheck = useRef(null);
   const lastRoute = useRef(route);
   const operation = useRef(null);
   const refreshVersion = useRef(0);
@@ -77,6 +78,10 @@ function App() {
       const classroom = await request('/classroom');
       if (version !== refreshVersion.current) return;
       setData(classroom);
+      // Keep the version a person is currently editing until they save or discard their draft.
+      if (activeDialog.current && !draftCheck.current?.()) {
+        setDialog(current => current && { ...current, data: classroom });
+      }
       setRefreshError('');
     } catch (error) {
       if (version === refreshVersion.current) setRefreshError(error.message);
@@ -142,7 +147,7 @@ function App() {
   function openDialog(kind, id, event, initialAudience) {
     if (operation.current === 'mutation' || operation.current === 'role') return;
     if (!activeDialog.current) focusOrigin.current = event?.currentTarget ?? document.activeElement;
-    const next = { kind, id, initialAudience };
+    const next = { kind, id, initialAudience, data };
     activeDialog.current = next;
     setRoleError('');
     setDialog(next);
@@ -318,7 +323,7 @@ function App() {
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
-      <ClassroomDialog dialog={dialog} data={data} close={closeDialog} open={openDialog} mutate={mutate}
+      <ClassroomDialog dialog={dialog} draftCheck={draftCheck} data={data} close={closeDialog} open={openDialog} mutate={mutate}
         restoreFocus={restoreFocus} switchRole={switchRole} busy={busy} switching={switching} roleError={roleError} />
       <div className={`toast${toast ? ' visible' : ''}`} role="status">
         {toast && <><Icon name="check" size={18} /><span>{toast}</span></>}

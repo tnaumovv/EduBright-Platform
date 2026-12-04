@@ -1,3 +1,4 @@
+import { canDiscard, DialogDraft } from './dialog-draft';
 import { t } from './i18n.js';
 import { keepDialogOnSelectEscape } from "./components/ui/language-selector-dropdown";
 import { AudioPlayer } from './audio-player';
@@ -388,15 +389,20 @@ function dialogParts(dialog, data, actions) {
   return [t("Запись недоступна"), t("Обновите страницу и попробуйте снова."), null];
 }
 
-export function ClassroomDialog({ dialog, data, restoreFocus, ...actions }) {
+export function ClassroomDialog({ dialog, data, restoreFocus, draftCheck, ...actions }) {
   if (!dialog) return null;
-  const [title, description, body] = dialogParts(dialog, data, actions);
+  function requestClose() {
+    if (!actions.busy && !actions.switching && canDiscard(draftCheck)) actions.close();
+  }
+  const [title, description, body] = dialogParts(dialog, dialog.data, {
+    ...actions, close: requestClose, open: (...args) => { if (canDiscard(draftCheck)) actions.open(...args); },
+  }, data);
   const blockWhileSaving = (event) => {
     if (actions.busy || actions.switching) event.preventDefault();
   };
 
   return (
-    <Dialog.Root open onOpenChange={(nextOpen) => { if (!nextOpen && !actions.busy && !actions.switching) actions.close(); }}>
+    <Dialog.Root open onOpenChange={(nextOpen) => { if (!nextOpen) requestClose(); }}>
       <Dialog.Portal>
         <Dialog.Overlay className="dialog-overlay" />
         <Dialog.Content className="dialog-content" key={`${dialog.kind}:${dialog.id ?? ''}`}
@@ -417,7 +423,7 @@ export function ClassroomDialog({ dialog, data, restoreFocus, ...actions }) {
             <button type="button" className="icon-button dialog-close" aria-label={t("Закрыть")}
               disabled={actions.busy || actions.switching}><Icon name="close" size={20} /></button>
           </Dialog.Close>
-          <div className="dialog-main">{body}</div>
+          <div className="dialog-main"><DialogDraft.Provider value={draftCheck}>{body}</DialogDraft.Provider></div>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
