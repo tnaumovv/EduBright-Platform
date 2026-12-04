@@ -1,3 +1,6 @@
+import { locale, t } from './i18n.js';
+import { AudioPlayer } from './audio-player';
+import { isAudioFile } from './audio-homework';
 import { AcademicPage } from './academic-pages';
 import { audienceLabel } from './course-groups';
 import { motion } from "motion/react";
@@ -53,7 +56,7 @@ export function Empty({ title, children }) {
 
 export function Status({ assignment }) {
   const [label, color] = stateInfo[assignmentState(assignment)];
-  return <span className={`status ${color}`}><span />{label}</span>;
+  return <span className={`status ${color}`}><span />{t(label)}</span>;
 }
 
 export function PlatformBadge({ platform }) {
@@ -64,22 +67,21 @@ export function LessonDate({ lesson }) {
   return (
     <>
       <span><Icon name="calendar" size={17} />{day(lesson.startsAt)}</span>
-      <span><Icon name="clock" size={17} />{time(lesson.startsAt)} · {lesson.duration} мин</span>
+      <span><Icon name="clock" size={17} />{time(lesson.startsAt)} · {lesson.duration} {t("мин")}</span>
     </>
   );
 }
 
 function LessonAction({ lesson, teacher, open }) {
   if (teacher) {
-    return <Button symbol="edit" onClick={(event) => open('lesson-form', lesson.id, event)}>Редактировать</Button>;
+    return <Button symbol="edit" onClick={(event) => open('lesson-form', lesson.id, event)}>{t("Редактировать")}</Button>;
   }
   if (!lesson.url) {
-    return <Button symbol="arrow" onClick={(event) => open('lesson', lesson.id, event)}>Подробнее</Button>;
+    return <Button symbol="arrow" onClick={(event) => open('lesson', lesson.id, event)}>{t("Подробнее")}</Button>;
   }
   return (
     <a className="button secondary" href={lesson.url} target="_blank" rel="noopener noreferrer">
-      <Icon name="external" size={17} /> Подключиться
-    </a>
+      <Icon name="external" size={17} /> {t("Подключиться")}</a>
   );
 }
 
@@ -93,8 +95,8 @@ function AssignmentRow({ data, item, teacher, open }) {
     <li>
       <button className="row assignment-row" type="button" onClick={(event) => open('assignment', item.id, event)}>
         <Tile symbol="assignment" tone={teacher ? 'neutral' : tones[assignmentState(item)]} />
-        <span className="row-copy"><strong>{item.title}</strong><small>{item.module} · до {shortDay(item.dueAt)}{teacher && ' · ' + audienceLabel(data, item.audience)}</small></span>
-        {teacher ? <span className="row-date">{item.maxScore} баллов</span> : item.submission?.score != null
+        <span className="row-copy"><strong>{item.title}</strong><small>{item.module} {t("· до")} {shortDay(item.dueAt)}{teacher && ' · ' + audienceLabel(data, item.audience)}</small></span>
+        {teacher ? <span className="row-date">{item.maxScore} {t("баллов")}</span> : item.submission?.score != null
           ? <span className="status green">{item.submission.score} / {item.maxScore}</span> : <Status assignment={item} />}
         <span className="row-chevron"><Icon name="chevron" size={16} /></span>
       </button>
@@ -112,8 +114,8 @@ function AssignmentList({ data, items, teacher, open }) {
 
 function bytes(size) {
   return size < 1024 * 1024
-    ? Math.max(1, Math.round(size / 1024)) + ' КБ'
-    : (size / (1024 * 1024)).toFixed(1).replace('.', ',') + ' МБ';
+    ? Math.max(1, Math.round(size / 1024)) + t(" КБ")
+    : (size / (1024 * 1024)).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + t(" МБ");
 }
 
 function MaterialCard({ item, data }) {
@@ -126,11 +128,12 @@ function MaterialCard({ item, data }) {
           <p className="file-meta">{item.fileName.split('.').at(-1).toUpperCase()} <span>·</span> {bytes(item.bytes)}</p>
         </div>
         <a className="icon-button download-button" href={`/api/materials/${item.id}/file`} download
-          aria-label={`Скачать ${item.title}`} title="Скачать материал">
+          aria-label={t("Скачать {0}", item.title)} title={t("Скачать материал")}>
           <Icon name="download" size={19} />
         </a>
       </div>
       {isTeacher(data) && <p className="recipient-summary">{audienceLabel(data,item.audience)}</p>}
+      {isAudioFile(item.fileName) && <AudioPlayer title={item.fileName} src={`/api/materials/${item.id}/file?play=1`} />}
       {item.description && <p className="material-description">{item.description}</p>}
     </article>
   );
@@ -142,10 +145,10 @@ export function GradePoints({ score, maxScore }) {
 
 function FilterTabs({ tabs, selected, onChange }) {
   return (
-    <div className="filter-tabs" role="group" aria-label="Фильтр">
+    <div className="filter-tabs" role="group" aria-label={t("Фильтр")}>
       {tabs.map(([id, label]) => (
         <button type="button" key={id} className={`filter-tab${id === selected ? ' active' : ''}`}
-          aria-pressed={id === selected} onClick={() => onChange(id)}>{id === selected && <motion.span className="filter-selected" layoutId="course-filter" transition={{ type: "spring", stiffness: 420, damping: 34 }} />}{label}</button>
+          aria-pressed={id === selected} onClick={() => onChange(id)}>{id === selected && <motion.span className="filter-selected" layoutId="course-filter" transition={{ type: "spring", stiffness: 420, damping: 34 }} />}{t(label)}</button>
       ))}
     </div>
   );
@@ -159,14 +162,14 @@ function AssignmentsPage({ data, filter, onFilter, open }) {
   });
   return (
     <>
-      <Heading title="Домашние задания"
-        subtitle={teacher ? 'Назначайте задания курсам, группам и отдельным ученикам.' : 'Отправляйте работы и следите за их проверкой.'}
-        trailing={teacher && <Button symbol="plus" kind="primary" onClick={(event) => open('assignment-form', null, event)}>Создать задание</Button>} />
+      <Heading title={t("Домашние задания")}
+        subtitle={teacher ? t("Назначайте задания курсам, группам и отдельным ученикам.") : t("Отправляйте работы и следите за их проверкой.")}
+        trailing={teacher && <Button symbol="plus" kind="primary" onClick={(event) => open('assignment-form', null, event)}>{t("Создать задание")}</Button>} />
       <section className="panel page-panel">
-        <SectionHeader title="Задания курса" icon="assignment" />
+        <SectionHeader title={t("Задания курса")} icon="assignment" />
         {!teacher && <FilterTabs tabs={assignmentFilters} selected={filter} onChange={onFilter} />}
         {items.length ? <AssignmentList data={data} items={items} teacher={teacher} open={open} />
-          : <Empty title="Заданий пока нет">В этом разделе появятся задания с выбранным статусом.</Empty>}
+          : <Empty title={t("Заданий пока нет")}>{t("В этом разделе появятся задания с выбранным статусом.")}</Empty>}
       </section>
     </>
   );
@@ -175,11 +178,11 @@ function AssignmentsPage({ data, filter, onFilter, open }) {
 function MaterialsPage({ data, open }) {
   return (
     <>
-      <Heading title="Материалы курса" subtitle="Скачивайте конспекты и упражнения по китайскому языку."
-        trailing={isTeacher(data) && <Button symbol="plus" kind="primary" onClick={(event) => open('material-form', null, event)}>Добавить материал</Button>} />
+      <Heading title={t("Материалы курса")} subtitle={t("Скачивайте конспекты и упражнения по китайскому языку.")}
+        trailing={isTeacher(data) && <Button symbol="plus" kind="primary" onClick={(event) => open('material-form', null, event)}>{t("Добавить материал")}</Button>} />
       {data.materials.length ? (
         <div className="material-grid full-material-grid">{data.materials.map((item) => <MaterialCard data={data} key={item.id} item={item} />)}</div>
-      ) : <Empty title="Материалов пока нет">Преподаватель сможет загрузить файлы для курса.</Empty>}
+      ) : <Empty title={t("Материалов пока нет")}>{t("Преподаватель сможет загрузить файлы для курса.")}</Empty>}
     </>
   );
 }
@@ -190,10 +193,10 @@ function LessonsPage({ data, filter, onFilter, open }) {
   if (filter === 'past') items.reverse();
   return (
     <>
-      <Heading title="Онлайн-уроки" subtitle="Занятия и сроки сдачи по времени Астаны."
-        trailing={teacher && <Button symbol="plus" kind="primary" onClick={(event) => open('lesson-form', null, event)}>Назначить урок</Button>} />
+      <Heading title={t("Онлайн-уроки")} subtitle={t("Занятия и сроки сдачи по времени Астаны.")}
+        trailing={teacher && <Button symbol="plus" kind="primary" onClick={(event) => open('lesson-form', null, event)}>{t("Назначить урок")}</Button>} />
       <CourseCalendar data={data} open={open} />
-      <SectionHeader title="Занятия курса" icon="video" />
+      <SectionHeader title={t("Занятия курса")} icon="video" />
       <FilterTabs tabs={lessonFilters} selected={filter} onChange={onFilter} />
       {items.length ? (
         <div className="lesson-grid">
@@ -204,12 +207,12 @@ function LessonsPage({ data, filter, onFilter, open }) {
               <div className="lesson-meta"><LessonDate lesson={lesson} /></div>
               <div className="lesson-bottom">
                 <LessonAction lesson={lesson} teacher={teacher} open={open} />
-                {!lesson.url && <small>Ссылка появится после публикации</small>}
+                {!lesson.url && <small>{t("Ссылка появится после публикации")}</small>}
               </div>
             </article>
           ))}
         </div>
-      ) : <Empty title="Уроков пока нет">{filter === 'past' ? 'Здесь появятся прошедшие встречи.' : 'Запланированные встречи появятся в расписании.'}</Empty>}
+      ) : <Empty title={t("Уроков пока нет")}>{filter === 'past' ? t("Здесь появятся прошедшие встречи.") : t("Запланированные встречи появятся в расписании.")}</Empty>}
     </>
   );
 }
@@ -218,7 +221,7 @@ function GradesPage({ assignments, open }) {
   const graded = gradedAssignments(assignments);
   return (
     <>
-      <Heading title="Мои оценки" subtitle="Баллы за домашние задания и комментарии преподавателя." />
+      <Heading title={t("Мои оценки")} subtitle={t("Баллы за домашние задания и комментарии преподавателя.")} />
       {graded.length ? (
         <ul className="panel rows page-list">
           {graded.map((item) => (
@@ -231,7 +234,7 @@ function GradesPage({ assignments, open }) {
             </li>
           ))}
         </ul>
-      ) : <Empty title="Оценок пока нет">Оценки и комментарии появятся после проверки заданий.</Empty>}
+      ) : <Empty title={t("Оценок пока нет")}>{t("Оценки и комментарии появятся после проверки заданий.")}</Empty>}
     </>
   );
 }
@@ -240,7 +243,7 @@ function ReviewsPage({ data, filter, onFilter, open }) {
   const items = filter === 'pending' ? waitingSubmissions(data.submissions) : data.submissions.filter(item => filter === 'revision' ? item.returned : item.score != null);
   return (
     <>
-      <Heading title="Проверка работ" subtitle="Скачивайте работы учеников и публикуйте оценки." />
+      <Heading title={t("Проверка работ")} subtitle={t("Скачивайте работы учеников и публикуйте оценки.")} />
       <FilterTabs tabs={reviewFilters} selected={filter} onChange={onFilter} />
       {items.length ? (
         <ul className="panel rows page-list">
@@ -252,7 +255,7 @@ function ReviewsPage({ data, filter, onFilter, open }) {
                 <button type="button" className="row grade-list-row" onClick={(event) => open('grade-form', item.id, event)}>
                   <Tile symbol={pending ? 'review' : 'grade'} tone={pending ? 'blue' : 'green'} />
                   <span className="row-copy"><strong>{assignment.title}</strong><small>{item.studentName} · {day(item.submittedAt)}</small></span>
-                  {item.returned ? <span className="status warm">На доработке</span> : pending ? <span className="status blue"><span />На проверке</span>
+                  {item.returned ? <span className="status warm">{t("На доработке")}</span> : pending ? <span className="status blue"><span />{t("На проверке")}</span>
                     : <GradePoints score={item.score} maxScore={assignment.maxScore} />}
                   <Icon name="chevron" size={17} />
                 </button>
@@ -260,7 +263,7 @@ function ReviewsPage({ data, filter, onFilter, open }) {
             );
           })}
         </ul>
-      ) : <Empty title="Работ в этом разделе пока нет">Отправленные учениками работы появятся здесь.</Empty>}
+      ) : <Empty title={t("Работ в этом разделе пока нет")}>{t("Отправленные учениками работы появятся здесь.")}</Empty>}
     </>
   );
 }
