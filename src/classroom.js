@@ -38,6 +38,13 @@ export const today = () => {
 export const dateTimeInput = (value) => value ? dateInput.format(new Date(value)).replace(' ', 'T') : '';
 export const fromAstanaInput = (value) => new Date(value + '+05:00').toISOString();
 export const platformName = (platform) => platform === 'zoom' ? 'Zoom' : 'Microsoft Teams';
+export const groupLabel = name => /^\d+$/.test(name) ? t("Группа {0}", name) : name;
+
+export function enrollmentLabel(enrollment) {
+  if (enrollment.groups?.length) return enrollment.groups.map(group => groupLabel(group.name)).join(', ');
+  return enrollment.mode === 'group' ? enrollment.groupName : t("Индивидуальные занятия");
+}
+
 export const isTeacher = (data) => data.user.role === 'teacher';
 export const isUpcoming = (lesson) => Date.parse(lesson.startsAt) + lesson.duration * 60_000 > Date.now();
 
