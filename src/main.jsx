@@ -1,3 +1,4 @@
+import { t, useLanguage } from './i18n.js';
 import { AccountPage } from "./accounts";
 import { MotionConfig } from "motion/react";
 import { useEffect, useRef, useState } from 'react';
@@ -16,6 +17,7 @@ import './header.css';
 const defaultFilters = { assignments: 'all', lessons: 'upcoming', grades: 'pending' };
 
 function App() {
+  const language = useLanguage();
   const [data, setData] = useState(null);
   const [initialError, setInitialError] = useState('');
   const [refreshError, setRefreshError] = useState('');
@@ -109,7 +111,7 @@ function App() {
       if (role === 'student' && ['groups', 'students'].includes(routeFromLocation())) window.location.hash = 'overview';
       setMenuOpen(false);
       closeDialog();
-      showToast(role === 'teacher' ? 'Открыт кабинет преподавателя.' : 'Открыт кабинет ученика.');
+      showToast(role === 'teacher' ? t("Открыт кабинет преподавателя.") : t("Открыт кабинет ученика."));
     } catch (error) {
       if (sessionChanged) {
         setData(null);
@@ -138,7 +140,7 @@ function App() {
       const work = data.assignments.find(item => item.id === id)?.submission;
       if (work && !work.feedbackRead) {
         request(`/submissions/${work.id}/feedback-read`, { gradedAt: work.gradedAt }, 'PUT')
-          .then(() => refreshClassroom()).catch(() => showToast('Не удалось отметить уведомление прочитанным.'));
+          .then(() => refreshClassroom()).catch(() => showToast(t("Не удалось отметить уведомление прочитанным.")));
       }
     }
     if (menuOpen) {
@@ -179,7 +181,7 @@ function App() {
         const transition = document.startViewTransition(() => flushSync(navigate));
         // A second navigation may skip this animation after the route has changed.
         transition.ready.catch(error => {
-          if (error.name !== 'AbortError') console.warn('Анимация перехода недоступна', error);
+          if (error.name !== 'AbortError') console.warn(t("Анимация перехода недоступна"), error);
         });
       } else {
         navigate();
@@ -203,12 +205,12 @@ function App() {
   }, [Boolean(data)]);
 
   useEffect(() => {
+    document.title = `${main.current?.querySelector('h1')?.textContent ?? t("Учебный кабинет")} · EduBright`;
     if (route === lastRoute.current || !data) return;
     lastRoute.current = route;
-    document.title = `${main.current?.querySelector('h1')?.textContent ?? 'Учебный кабинет'} · EduBright`;
     window.scrollTo(0, 0);
     main.current?.focus({ preventScroll: true });
-  }, [route, data]);
+  }, [route, data, language]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -224,9 +226,9 @@ function App() {
         {initialError ? (
           <div className="initial-error">
             <p>{initialError}</p>
-            <Button kind="primary" onClick={loadClassroom}>Попробовать снова</Button>
+            <Button kind="primary" onClick={loadClassroom}>{t("Попробовать снова")}</Button>
           </div>
-        ) : 'Открываем кабинет EduBright…'}
+        ) : t("Открываем кабинет EduBright…")}
       </div>
     );
   }
@@ -248,7 +250,7 @@ function App() {
       <a className="skip-link" href="#main-content" onClick={(event) => {
         event.preventDefault();
         main.current?.focus();
-      }}>Перейти к содержанию</a>
+      }}>{t("Перейти к содержанию")}</a>
       <div className="app-shell">
         <Sidebar {...sidebarProps} />
         <div className="workspace">
@@ -257,8 +259,8 @@ function App() {
           <main key={route.split('/')[0] + data.user.id} className="content" id="main-content" tabIndex={-1} ref={main}>
             {refreshError && (
               <div className="notice my-3" role="alert">
-                <p>Не удалось обновить данные. {refreshError}</p>
-                <Button onClick={() => refreshClassroom()}>Обновить</Button>
+                <p>{t("Не удалось обновить данные.")} {refreshError}</p>
+                <Button onClick={() => refreshClassroom()}>{t("Обновить")}</Button>
               </div>
             )}
             {route === 'books' || route.startsWith('books/') || route === 'vocabulary'
@@ -286,10 +288,10 @@ function App() {
                 menuButton.current.focus();
               }
             }}>
-            <Dialog.Title className="sr-only">Разделы кабинета</Dialog.Title>
+            <Dialog.Title className="sr-only">{t("Разделы кабинета")}</Dialog.Title>
             <Sidebar {...sidebarProps} mobile />
             <Dialog.Close asChild>
-              <button type="button" className="icon-button navigation-close" aria-label="Закрыть меню">
+              <button type="button" className="icon-button navigation-close" aria-label={t("Закрыть меню")}>
                 <Icon name="close" size={22} />
               </button>
             </Dialog.Close>
