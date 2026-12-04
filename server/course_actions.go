@@ -143,9 +143,9 @@ func (a *app) submissionFile(w http.ResponseWriter, r apiRequest) error {
 	var row *sql.Row
 	if history := r.URL.Query().Get("history"); history != "" {
 		row = a.db.QueryRowContext(r.Context(), `SELECT h.file_name,h.file FROM submission_history h JOIN submissions s ON s.id=h.submission_id
- WHERE h.id=? AND s.id=? AND s.assignment_id IN (`+visibleIDs("assignments", r.user)+`) AND (?='teacher' OR s.student_id=?)`, history, r.PathValue("id"), r.user.ID, r.user.Role, r.user.ID)
+ WHERE h.id=? AND s.id=? AND `+submissionReadScope(r.user), history, r.PathValue("id"), r.user.ID)
 	} else {
-		row = a.db.QueryRowContext(r.Context(), `SELECT file_name,file FROM submissions WHERE id=? AND assignment_id IN (`+visibleIDs("assignments", r.user)+`) AND (?='teacher' OR student_id=?)`, r.PathValue("id"), r.user.ID, r.user.Role, r.user.ID)
+		row = a.db.QueryRowContext(r.Context(), `SELECT s.file_name,s.file FROM submissions s WHERE s.id=? AND `+submissionReadScope(r.user), r.PathValue("id"), r.user.ID)
 	}
 	return serveRecording(w, r, row)
 }

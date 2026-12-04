@@ -96,13 +96,22 @@ func TestCourseContentFollowsCurrentEnrollment(t *testing.T) {
 			t.Fatal("student received course roster")
 		}
 	}
+	teacher.json("POST", "/api/submissions/"+submission.String()+"/grade", map[string]any{"score": 9, "feedback": "Хорошая работа", "version": 1}, 200)
 	teacher.json("PUT", profile, map[string]any{"groups": []int{}}, 200)
-	checkContent(grouped, 0)
+	retained := courseClassroom(grouped)
+	if len(retained.Assignments) != 1 || !retained.Assignments[0].HistoryOnly || retained.Assignments[0].Submission == nil || len(retained.Lessons) != 0 || len(retained.Materials) != 0 {
+		t.Fatalf("invalid learning history after transfer: %+v", retained)
+	}
+	work := retained.Assignments[0].Submission
+	if work.Score == nil || *work.Score != 9 || work.Feedback == nil || *work.Feedback != "Хорошая работа" {
+		t.Fatalf("grade or teacher feedback lost after transfer: %+v", work)
+	}
 	if len(get(grouped).Courses) != 0 {
 		t.Fatal("lost membership but kept course")
 	}
 	grouped.request("GET", download, "", nil, nil, 404)
-	grouped.request("GET", "/api/submissions/"+submission.String()+"/file", "", nil, nil, 404)
+	grouped.request("GET", "/api/submissions/"+submission.String()+"/file", "", nil, nil, 200)
+	direct.request("GET", "/api/submissions/"+submission.String()+"/file", "", nil, nil, 404)
 	grouped.upload("/api/assignments/"+task.String()+"/submit", "revised.txt", "ответ", nil, 404)
 	data["name"] = "Продолжение"
 	data["students"] = []int64{groupedID}

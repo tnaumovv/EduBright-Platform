@@ -27,6 +27,7 @@ func (p *publicationTarget) scopeToStudent(courses map[int64]bool) error {
 }
 
 type assignment struct {
+	HistoryOnly bool `json:"historyOnly,omitempty"`
 	publicationTarget
 	ID          int64       `json:"id"`
 	Title       string      `json:"title"`
@@ -106,11 +107,14 @@ func (a *app) classroom(w http.ResponseWriter, r apiRequest) error {
 	defer tx.Rollback()
 
 	assignments, err := queryList(ctx, tx, `
-		SELECT id, title, module, description, due_at, max_score,CAST(COALESCE(audience,'null') AS BLOB)
-		FROM assignments WHERE id IN (`+visibleIDs("assignments", r.user)+`) ORDER BY due_at DESC, id DESC
+		WITH current_assignments AS (`+visibleIDs("assignments", r.user)+`)
+ SELECT id, title, module, description, due_at, max_score,CAST(COALESCE(audience,'null') AS BLOB)
+		, id NOT IN (SELECT id FROM current_assignments)
+ FROM assignments WHERE id IN (SELECT id FROM current_assignments)
+ OR id IN (SELECT assignment_id FROM submissions WHERE student_id=? AND ?='student') ORDER BY due_at DESC, id DESC
 	`, func(row *sql.Rows, a *assignment) error {
-		return row.Scan(&a.ID, &a.Title, &a.Module, &a.Description, &a.DueAt, &a.MaxScore, &a.Audience)
-	}, r.user.ID)
+		return row.Scan(&a.ID, &a.Title, &a.Module, &a.Description, &a.DueAt, &a.MaxScore, &a.Audience, &a.HistoryOnly)
+	}, r.user.ID, r.user.ID, r.user.Role)
 	if err != nil {
 		return err
 	}
@@ -120,16 +124,16 @@ func (a *app) classroom(w http.ResponseWriter, r apiRequest) error {
 		SELECT s.id, s.assignment_id, s.file_name, s.comment, s.submitted_at,
 			s.score, s.feedback, s.graded_at, u.name, s.student_id, (s.score IS NULL AND s.graded_at IS NOT NULL), EXISTS(SELECT 1 FROM feedback_reads f WHERE f.submission_id=s.id AND f.graded_at=s.graded_at)
 		FROM submissions s JOIN users u ON s.student_id = u.id
-		WHERE s.assignment_id IN (`+visibleIDs("assignments", r.user)+`) AND (? = 1 OR s.student_id = ?) ORDER BY s.submitted_at DESC
+		WHERE `+submissionReadScope(r.user)+` ORDER BY s.submitted_at DESC
 	`, func(row *sql.Rows, s *submission) error {
 		return row.Scan(&s.ID, &s.AssignmentID, &s.FileName, &s.Comment, &s.SubmittedAt,
 			&s.Score, &s.Feedback, &s.GradedAt, &s.StudentName, &s.StudentID, &s.Returned, &s.FeedbackRead)
-	}, r.user.ID, isTeacher, r.user.ID)
+	}, r.user.ID)
 	if err != nil {
 		return err
 	}
 	historyRows, err := tx.QueryContext(ctx, `SELECT h.submission_id,h.id,h.file_name,h.submitted_at,h.comment,h.feedback,h.reviewed_at
- FROM submission_history h JOIN submissions s ON s.id=h.submission_id WHERE s.assignment_id IN (`+visibleIDs("assignments", r.user)+`) AND (? OR s.student_id=?) ORDER BY h.id`, r.user.ID, isTeacher, r.user.ID)
+ FROM submission_history h JOIN submissions s ON s.id=h.submission_id WHERE `+submissionReadScope(r.user)+` ORDER BY h.id`, r.user.ID)
 	if err != nil {
 		return err
 	}
