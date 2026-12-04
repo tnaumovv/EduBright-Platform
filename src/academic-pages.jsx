@@ -151,10 +151,38 @@ function StudentsPage({ data, open }) {
   </>;
 }
 
-export function AcademicPage({ route, data, open }) {
+function RosterArchive({ entries, groups, mutate, busy }) {
+  const [confirm, setConfirm] = useState(null);
+  const [error, setError] = useState('');
+  if (!entries?.length) return null;
+  async function restore(id) {
+    setError('');
+    try {
+      await mutate('/' + (groups ? 'groups' : 'courses') + '/' + id + '/restore', {},
+        groups ? t("Группа восстановлена.") : t("Курс восстановлен."));
+      setConfirm(null);
+    } catch (issue) { setError(issue.message); }
+  }
+  return <details className="panel roster-archive">
+    <summary>{groups ? t("Архив групп") : t("Архив курсов")} ({entries.length})</summary>
+    <ul className="rows">{entries.map(item => <li key={item.id} className="roster-archive-controls">
+      <strong>{item.name}</strong>
+      {confirm === item.id ? <div>
+        <p>{t("Прежние участники снова получат доступ.")}</p>
+        <div className="roster-archive-controls"><button type="button" className="button secondary" disabled={busy} onClick={() => setConfirm(null)}>{t("Отмена")}</button>
+          <button type="button" className="button primary" disabled={busy} onClick={() => restore(item.id)}>{t("Подтвердить восстановление")}</button></div>
+      </div> : <button type="button" className="text-link" onClick={() => { setConfirm(item.id); setError(''); }}>{t("Восстановить")}</button>}
+    </li>)}</ul>
+    {error && <p className="form-error" role="alert">{error}</p>}
+  </details>;
+}
+
+export function AcademicPage({ route, data, open, mutate, busy }) {
   if (route === 'students' && isTeacher(data)) return <StudentsPage data={data} open={open} />;
-  if (route === 'groups' && isTeacher(data)) return <GroupsPage data={data} open={open} />;
-  return <CoursesPage data={data} open={open} />;
+  if (route === 'groups' && isTeacher(data)) return <><GroupsPage data={data} open={open} />
+    <RosterArchive key="groups" entries={data.archivedGroups} groups mutate={mutate} busy={busy} /></>;
+  return <><CoursesPage data={data} open={open} />
+    {isTeacher(data) && <RosterArchive key="courses" entries={data.archivedCourses} mutate={mutate} busy={busy} />}</>;
 }
 
 function CourseResources({ course, data, open, teacher }) {

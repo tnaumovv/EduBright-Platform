@@ -274,7 +274,7 @@ export function RouteView({ mutate, busy, data, route, filter, onFilter, open })
     case 'students':
     case 'courses':
       return route === 'courses' || isTeacher(data)
-        ? <AcademicPage route={route} data={data} open={open}/>
+        ? <AcademicPage route={route} data={data} open={open} mutate={mutate} busy={busy}/>
         : <Overview data={data} open={open}/>;
     case 'settings': return <Settings key={data.user.id} data={data} open={open} mutate={mutate} busy={busy} />;
     case 'achievements':
