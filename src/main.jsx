@@ -194,15 +194,36 @@ function App() {
     };
   }, []);
 
+  const userId = data?.user.id;
+  const role = data?.user.role;
   useEffect(() => {
-    if (!data) return;
+    if (!userId) return;
+    let updates = null;
+    function syncSubscription() {
+      if (document.visibilityState !== 'visible') {
+        updates?.close();
+        updates = null;
+      } else if (role === 'student' && window.EventSource && !updates) {
+        updates = new EventSource('/api/classroom/group-updates');
+        updates.onmessage = () => { void refreshClassroom(); };
+      } else {
+        void refreshClassroom();
+      }
+    }
     function onFocus() {
       if (document.visibilityState === 'visible') void refreshClassroom();
     }
+    if (role === 'student' && window.EventSource) syncSubscription();
+    document.addEventListener('visibilitychange', syncSubscription);
     window.addEventListener('focus', onFocus);
     const timer = window.setInterval(onFocus, 30000);
-    return () => { window.removeEventListener('focus', onFocus); window.clearInterval(timer); };
-  }, [Boolean(data)]);
+    return () => {
+      updates?.close();
+      document.removeEventListener('visibilitychange', syncSubscription);
+      window.removeEventListener('focus', onFocus);
+      window.clearInterval(timer);
+    };
+  }, [userId, role]);
 
   useEffect(() => {
     document.title = `${main.current?.querySelector('h1')?.textContent ?? t("Учебный кабинет")} · EduBright`;
