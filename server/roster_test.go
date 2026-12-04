@@ -103,3 +103,33 @@ func TestGroupInvitationCorrectionAndArchive(t *testing.T) {
 		t.Fatal("restoring course did not restore access")
 	}
 }
+
+func TestStaleStudentAndCourseRosters(t *testing.T) {
+	srv := testServer(t)
+	teacher := signIn(t, srv, roleTeacher)
+	student := signIn(t, srv, roleStudent)
+	id := courseClassroom(student).User.ID
+	first := courseClassroom(teacher).Groups[0].ID
+	second := readID(t, teacher.json("POST", "/api/groups", map[string]any{"name": "Second", "members": []int{}}, 200))
+	teacher.json("PUT", fmt.Sprintf("/api/groups/%d", first), map[string]any{"name": "First", "baseMembers": []int64{id}, "members": []int{}}, 200)
+	studentPath := fmt.Sprintf("/api/students/%d/groups", id)
+	teacher.json("PUT", studentPath, map[string]any{"baseGroups": []int64{first}, "groups": []any{first, second}}, 409)
+	if len(courseClassroom(student).Enrollment.Groups) != 0 {
+		t.Fatal("stale profile restored a group")
+	}
+	teacher.json("PUT", studentPath, map[string]any{"baseGroups": []int{}, "groups": []any{second}}, 200)
+	course := readID(t, teacher.json("POST", "/api/courses", map[string]any{"name": "One", "groups": []int64{first}, "students": []int64{id}}, 201))
+	path := "/api/courses/" + course.String()
+	teacher.json("PUT", path, map[string]any{"name": "One", "baseGroups": []int64{first}, "groups": []int{}, "baseStudents": []int64{id}, "students": []int{}}, 200)
+	teacher.json("PUT", path, map[string]any{"name": "Renamed"}, 200)
+	teacher.json("PUT", path, map[string]any{"name": "Stale", "baseGroups": []int64{first}, "groups": []any{first, second}}, 409)
+	teacher.json("PUT", path, map[string]any{"name": "Stale", "baseGroups": []int{}, "groups": []any{second}, "baseStudents": []int64{id}, "students": []int64{id, 88}}, 409)
+	got := courseClassroom(teacher).Courses[0]
+	if got.Name != "Renamed" || string(got.Groups) != "[]" || string(got.Students) != "[]" {
+		t.Fatalf("stale course save changed links: %+v", got)
+	}
+	teacher.json("PUT", path, map[string]any{"name": "Renamed", "baseGroups": []int{}, "groups": []any{second}}, 200)
+	if len(courseClassroom(student).Courses) != 1 {
+		t.Fatal("updated selection wasn't applied")
+	}
+}
