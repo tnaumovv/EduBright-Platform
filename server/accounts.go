@@ -64,10 +64,14 @@ func (a *app) register(w http.ResponseWriter, r apiRequest) error {
 	}
 	defer tx.Rollback()
 	var teacherID int64
+	var groupID int64
 	var invite any
 	if role == roleStudent {
 		code, _ := r.fields["code"].(string)
-		err = tx.QueryRow("SELECT user_id FROM accounts WHERE invite_code=?", strings.ToUpper(strings.TrimSpace(code))).Scan(&teacherID)
+		code = strings.ToUpper(strings.TrimSpace(code))
+		err = tx.QueryRow(`SELECT user_id,0 FROM accounts WHERE invite_code=?
+			UNION ALL SELECT g.teacher_id,g.id FROM course_groups g JOIN accounts a ON a.user_id=g.teacher_id
+			WHERE g.archived=0 AND g.invite_code=?`, code, code).Scan(&teacherID, &groupID)
 		if errors.Is(err, sql.ErrNoRows) {
 			return apiError{400, "Проверьте код приглашения преподавателя."}
 		}
@@ -106,6 +110,11 @@ func (a *app) register(w http.ResponseWriter, r apiRequest) error {
 	}
 	if role == roleStudent {
 		if _, err = tx.Exec("INSERT INTO enrollments(student_id,teacher_id,mode,group_name) VALUES(?,?,'individual','')", current.ID, teacherID); err != nil {
+			return err
+		}
+	}
+	if groupID != 0 {
+		if _, err = tx.Exec("INSERT INTO group_members(group_id,student_id) VALUES(?,?)", groupID, current.ID); err != nil {
 			return err
 		}
 	}

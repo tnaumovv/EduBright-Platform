@@ -7,12 +7,13 @@ import (
 )
 
 type courseGroup struct {
-	ID      int64   `json:"id"`
-	Name    string  `json:"name"`
-	Level   string  `json:"level"`
-	Topic   string  `json:"topic"`
-	Color   string  `json:"color"`
-	Members []int64 `json:"members"`
+	ID         int64   `json:"id"`
+	Name       string  `json:"name"`
+	Level      string  `json:"level"`
+	Topic      string  `json:"topic"`
+	Color      string  `json:"color"`
+	InviteCode string  `json:"inviteCode,omitempty"`
+	Members    []int64 `json:"members"`
 }
 
 func initGroups(tx *sql.Tx) error {
