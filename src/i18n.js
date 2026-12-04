@@ -1,11 +1,13 @@
 import { useSyncExternalStore } from 'react';
+import roster from './locales/roster.json' with { type: 'json' };
 import academic from './locales/academic.json' with { type: 'json' };
+import draft from './locales/draft.json' with { type: 'json' };
 import audio from './locales/audio.json' with { type: 'json' };
 import classroom from './locales/classroom.json' with { type: 'json' };
 import upload from './locales/upload.json' with { type: 'json' };
 import server from './locales/server.json' with { type: 'json' };
 
-const catalog = { ...academic, ...classroom, ...audio, ...upload, ...server };
+const catalog = { ...roster, ...academic, ...draft, ...classroom, ...audio, ...upload, ...server };
 const locales = { ru: 'ru-RU', en: 'en-GB', kk: 'kk-KZ' };
 const preferenceKey = 'edubright.language';
 const listeners = new Set();
@@ -63,7 +65,7 @@ const serverTemplates = Object.keys(server).filter(key => key.includes('{0}')).m
 
 export function serverMessage(message) {
   if (!message || language === 'ru') return message;
-  if (Object.hasOwn(server, message)) return t(message);
+  if (Object.hasOwn(server, message) || Object.hasOwn(roster, message)) return t(message);
   for (const { key, expression } of serverTemplates) {
     const captures = expression.exec(message);
     if (captures) return t(key, ...captures.slice(1).map(value => t(value)));
