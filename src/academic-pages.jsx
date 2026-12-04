@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { RiseTitle } from './components/ui/dashboard-motion';
 import { Button, Empty, GradePoints } from './views.jsx';
 import { day, isTeacher, isUpcoming, time } from './classroom.js';
+import { GroupInvitation } from './accounts';
 import { Icon } from './icons.jsx';
 import { countLabel, coursesOfStudent, courseStudentIds, groupsOfStudent, studentAssignmentList } from './academic-data';
 import './academic.css';
@@ -94,6 +95,7 @@ function GroupsPage({ data, open }) {
             <button type="button" onClick={e => open('student', student.studentId, e)}>{student.studentName}</button>
           </li>)}</ul>}
         </div>
+        {group.inviteCode && <GroupInvitation code={group.inviteCode} name={group.name} />}
         <PublicationActions audience={{groups: [group.id]}} name={group.name} open={open} />
       </section>;
     })}</div> : <Empty title={t("Групп пока нет")}>{t("Создайте группу и добавьте учеников из своего списка.")}</Empty>}

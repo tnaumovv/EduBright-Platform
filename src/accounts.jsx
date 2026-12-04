@@ -57,7 +57,22 @@ export function AccountPage({ mode, code }) {
   </main>;
 }
 
+export function GroupInvitation({ code, name }) {
+  const [show, setShow] = useState(false);
+  return <div className="roster-invite">
+    <button type="button" className="text-link" aria-expanded={show} onClick={() => setShow(!show)}>{t("Пригласить в группу")}</button>
+    {show && <InviteLink code={code} groupName={name} />}
+  </div>;
+}
+
 export function Invitation({ code }) {
+  return <section className="panel widget course-invitation">
+    <h2 className="panel-title">{t("Пригласить учеников")}</h2>
+    <InviteLink code={code} />
+  </section>;
+}
+
+function InviteLink({ code, groupName }) {
   const [copied, setCopied] = useState(false);
   const [manual, setManual] = useState(false);
   const link = new URL('/', window.location.origin);
@@ -67,11 +82,11 @@ export function Invitation({ code }) {
     try { await navigator.clipboard.writeText(link.href); setCopied(true); }
     catch { setManual(true); }
   }
-  return <section className="panel widget course-invitation">
-    <div><h2 className="panel-title">{t("Пригласить учеников")}</h2><p>{t("Отправьте ссылку или код приглашения")} <strong>{code}</strong></p></div>
+  return <>
+    <p>{groupName ? t("По этому коду ученик попадёт в группу «{0}».", groupName) : t("Отправьте ссылку или код приглашения")} <strong>{code}</strong></p>
     <button type="button" className="button secondary" onClick={copy}><Icon name={copied ? 'check' : 'users'} size={16}/>{copied ? t("Ссылка скопирована") : t("Скопировать приглашение")}</button>
     {manual && <label className="field">{t("Ссылка для ученика")}<input readOnly value={link.href} onFocus={e => e.target.select()}/></label>}
-  </section>;
+  </>;
 }
 
 export async function logoutAccount() {
