@@ -1,3 +1,4 @@
+import { enrollmentLabel } from '../classroom.js';
 import { t } from '../i18n.js';
 import { useState } from "react";
 import {
@@ -24,7 +25,7 @@ const sections = [
 const preferenceKey = "edubright.sidebar.collapsed";
 
 interface ClassroomSidebarProps {
-  data: { courses?: { name: string }[] };
+  data: { courses?: { name: string }[]; enrollment: { mode: string; groupName: string } };
   nav: string[][];
   route: string;
   teacher: boolean;
@@ -40,6 +41,9 @@ function Contents({ data, nav, route, teacher, registered, switching, mobile, op
   const { collapsed } = useSidebar();
   const current = route.split("/")[0];
   const accountAction = teacher ? t("Кабинет ученика") : t("Кабинет преподавателя");
+  const singleCourse = data.courses?.length === 1 ? data.courses[0].name : '';
+  const sidebarTitle = !teacher && singleCourse ? singleCourse : t("Китайский язык");
+  const sidebarDetail = teacher ? singleCourse || t("Кабинет преподавателя") : enrollmentLabel(data.enrollment);
   return <>
     <SidebarHeader className="classroom-rail-header">
       <a href="#overview" className="brand" aria-label={t("EduBright — обзор")} onClick={closeMenu}>
@@ -50,7 +54,7 @@ function Contents({ data, nav, route, teacher, registered, switching, mobile, op
     </SidebarHeader>
     {!collapsed && <div className="sidebar-course">
       <span className="sidebar-course-icon"><GraduationCap size={19} /></span>
-      <div className="sidebar-course-copy"><strong>{t("Китайский язык")}</strong><small>{data.courses?.length === 1 ? data.courses[0].name : teacher ? t("Кабинет преподавателя") : t("Кабинет ученика")}</small></div>
+      <div className="sidebar-course-copy"><strong title={sidebarTitle}>{sidebarTitle}</strong><small title={sidebarDetail}>{sidebarDetail}</small></div>
     </div>}
     <SidebarNav className="classroom-rail-scroll">
       {sections.map(({ label, routes }) => {

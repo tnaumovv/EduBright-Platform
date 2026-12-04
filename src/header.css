@@ -30,6 +30,8 @@ html[data-theme=dark] .header-tray { box-shadow: 0 16px 40px #02091473; }
 .header-identity .profile-avatar { width: 40px; height: 40px; }
 .header-identity .profile-copy { min-width: 0; display: block; }
 .header-identity strong, .notification-heading h2 { font-size: 14px; font-weight: 720; line-height: 1.3; overflow-wrap: anywhere; }
+.profile-trigger .profile-copy small, .sidebar-course-copy strong, .sidebar-course-copy small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.header-identity small { overflow-wrap: anywhere; }
 .header-identity small, .notification-heading p { display: block; margin: 2px 0 0; color: var(--muted); font-size: 12px; line-height: 1.4; }
 .account-status, .unread-count {
   margin-left: auto; align-self: center; flex: none; padding: 3px 7px;

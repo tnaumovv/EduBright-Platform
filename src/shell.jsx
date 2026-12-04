@@ -1,5 +1,6 @@
 import { t } from './i18n.js';
 import { motion, AnimatePresence } from "motion/react";
+import { enrollmentLabel, isTeacher } from './classroom.js';
 import { UserDropdown } from './components/ui/user-dropdown';
 import { useTheme, setTheme } from './theme.js';
 import { useEffect, useRef, useState } from 'react';
@@ -85,7 +86,7 @@ export function Topbar({ data, open, onError, onRefresh, shortcutsEnabled }) {
       <ThemeSwitch />
       <HeaderNotifications data={data} open={panel === 'notifications'} onOpenChange={next => changePanel('notifications', next)}
         onRefresh={onRefresh} openDialog={open} trigger={noticeTrigger} />
-      <UserDropdown user={data.user} open={panel === 'account'} onOpenChange={next => changePanel('account', next)} onError={onError}
+      <UserDropdown user={data.user} enrollment={isTeacher(data) ? undefined : enrollmentLabel(data.enrollment)} open={panel === 'account'} onOpenChange={next => changePanel('account', next)} onError={onError}
         onNotifications={() => requestAnimationFrame(() => noticeTrigger.current?.click())}
         onDialog={(kind, origin) => open(kind, null, {currentTarget: origin})}/>
     </div>

@@ -8,6 +8,7 @@ import { setTheme, useThemePreference } from '../../theme';
 
 interface UserDropdownProps {
   user: { name: string; initials: string; avatar?: string; role: string; registered?: boolean };
+  enrollment?: string;
   open: boolean;
   onOpenChange: (value: boolean) => void;
   onDialog: (kind: string, origin: HTMLButtonElement | null) => void;
@@ -39,7 +40,7 @@ function AppearanceMenu() {
   </Menu.SubmenuRoot>;
 }
 
-export function UserDropdown({user, open, onOpenChange, onDialog, onNotifications, onError}: UserDropdownProps) {
+export function UserDropdown({user, enrollment, open, onOpenChange, onDialog, onNotifications, onError}: UserDropdownProps) {
   const trigger = useRef<HTMLButtonElement>(null);
   const handingOffFocus = useRef(false);
   const role = user.role === 'teacher' ? t("Преподаватель") : t("Ученик");
@@ -49,16 +50,17 @@ export function UserDropdown({user, open, onOpenChange, onDialog, onNotification
     onDialog(kind, trigger.current);
   }
 
+  const subtitle = enrollment ? role + " · " + enrollment : role;
   const identity = <>
     <ProfileAvatar user={user} className="profile-avatar" />
-    <span className="profile-copy"><strong>{user.name}</strong><small>{role}</small></span>
+    <span className="profile-copy"><strong>{user.name}</strong><small title={subtitle}>{subtitle}</small></span>
   </>;
 
   return <Menu.Root modal={false} open={open} onOpenChange={next => {
     if (next) handingOffFocus.current = false;
     onOpenChange(next);
   }}>
-    <Menu.Trigger ref={trigger} className="profile-trigger" aria-label={t("Профиль: {0}, {1}", user.name, role)}>
+    <Menu.Trigger ref={trigger} className="profile-trigger" aria-label={t("Профиль: {0}, {1}", user.name, subtitle)}>
       {identity}<ChevronDown size={14} strokeWidth={1.8} aria-hidden="true" />
     </Menu.Trigger>
     <Menu.Portal>
