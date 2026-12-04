@@ -1,3 +1,5 @@
+import { t } from './i18n.js';
+import { SelectField } from "./components/ui/language-selector-dropdown";
 import { useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Button } from './views.jsx';
@@ -7,7 +9,7 @@ export function Field({ label, name, type = 'text', children, ...props }) {
     <label className="field">
       <span>{label}</span>
       {type === 'textarea' ? <textarea name={name} rows={4} {...props} />
-        : type === 'select' ? <select name={name} {...props}>{children}</select>
+        : type === 'select' ? <SelectField aria-label={label} name={name} {...props}>{children}</SelectField>
           : <input name={name} type={type} {...props} />}
     </label>
   );
@@ -18,8 +20,8 @@ function FormActions({ action, pending, error }) {
     <>
       {error && <p className="form-error" role="alert">{error}</p>}
       <div className="dialog-actions">
-        <Dialog.Close asChild><Button disabled={pending}>Отмена</Button></Dialog.Close>
-        <Button kind="primary" type="submit" disabled={pending}>{pending ? 'Сохраняем…' : action}</Button>
+        <Dialog.Close asChild><Button disabled={pending}>{t("Отмена")}</Button></Dialog.Close>
+        <Button kind="primary" type="submit" disabled={pending}>{pending ? t("Сохраняем…") : action}</Button>
       </div>
     </>
   );
@@ -37,7 +39,7 @@ export function MutationForm({ action, busy, children, save }) {
     try {
       await save(new FormData(event.currentTarget));
     } catch (issue) {
-      setError(issue.message || 'Не удалось сохранить изменения. Попробуйте ещё раз.');
+      setError(issue.message || t("Не удалось сохранить изменения. Попробуйте ещё раз."));
     } finally {
       submitted.current = false;
     }
