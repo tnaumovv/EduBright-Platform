@@ -109,7 +109,13 @@ func (a *app) register(w http.ResponseWriter, r apiRequest) error {
 			return err
 		}
 	}
-	return finishSession(w, r, tx, current)
+	if err = finishSession(w, r, tx, current); err != nil {
+		return err
+	}
+	if teacherID != 0 {
+		a.classroomChanges.notify(teacherID)
+	}
+	return nil
 }
 
 func (a *app) login(w http.ResponseWriter, r apiRequest) error {
