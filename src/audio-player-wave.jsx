@@ -16,7 +16,7 @@ const Bars = memo(function Bars({ bars }) {
     <i key={index} style={{height: Math.max(2, peak * 90) + '%'}} />)}</div>;
 });
 
-export function Waveform({ bars, duration, position, loop, onSelect, onSeek, onPreview, onCancel }) {
+export function Waveform({ bars, duration, position, loop, status, onSelect, onSeek, onPreview, onCancel }) {
   const wave = useRef(null);
   const gesture = useRef(null);
   const minSpan = Math.min(duration, 0.1);
@@ -85,6 +85,7 @@ export function Waveform({ bars, duration, position, loop, onSelect, onSeek, onP
     <Bars bars={bars} />
     <div className="eb-wave-played"><Bars bars={bars} /></div>
     {loop && <div className="eb-region" style={{left: percent(loop.start), width: percent(loop.end - loop.start)}} />}
+    {status && <span className="eb-wave-status">{status}</span>}
     <span className="eb-cursor" />
     <input type="range" aria-label={t('Позиция воспроизведения')} aria-valuetext={stamp(position, true)}
       min="0" max={duration || 1} step="0.01" value={Math.min(position, duration)} disabled={!duration}

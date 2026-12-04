@@ -27,3 +27,7 @@
 .eb-loop-info { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 10px; margin-top:8px; font-size:11px; color:var(--muted); }
 .eb-loop-info span { font-size:11px; color:var(--blue-text); }
 .eb-player p { color:var(--brand-text); font-size:13px; }
+.eb-wave-status { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); max-width:90%; width:max-content; border-radius:5px; padding:3px 7px; text-align:center; font-size:12px; color:var(--muted); background:var(--sheet-soft); pointer-events:none; }
+.eb-play-wait { width:14px; height:14px; border-radius:50%; border:2px dotted currentColor; }
+.eb-player audio[controls] { width:100%; margin-bottom:8px; }
+.eb-player p a { text-decoration:underline; }
