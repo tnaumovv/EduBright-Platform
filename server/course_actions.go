@@ -82,14 +82,6 @@ func (a *app) createAssignment(w http.ResponseWriter, r apiRequest) error {
 
 func (a *app) submitAssignment(w http.ResponseWriter, r apiRequest) error {
 	ctx := r.Context()
-	var assignmentID int64
-	err := a.db.QueryRowContext(ctx, "SELECT id FROM assignments WHERE id = ? AND id IN ("+visibleIDs("assignments", r.user)+")", r.PathValue("id"), r.user.ID).Scan(&assignmentID)
-	if errors.Is(err, sql.ErrNoRows) {
-		return apiError{http.StatusNotFound, "Задание недоступно."}
-	}
-	if err != nil {
-		return err
-	}
 	file, fields, err := readUpload(w, r.Request)
 	if err != nil {
 		return err
@@ -98,20 +90,43 @@ func (a *app) submitAssignment(w http.ResponseWriter, r apiRequest) error {
 	if err != nil {
 		return err
 	}
+	tx, err := a.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var assignmentID int64
+	var due string
+	var strict bool
+	err = tx.QueryRowContext(ctx, "SELECT id,due_at,strict_deadline FROM assignments WHERE id=? AND id IN ("+visibleIDs("assignments", r.user)+")", r.PathValue("id"), r.user.ID).Scan(&assignmentID, &due, &strict)
+	if errors.Is(err, sql.ErrNoRows) {
+		return apiError{404, "Задание недоступно."}
+	}
+	if err != nil {
+		return err
+	}
+	now := time.Now().UTC().Format(isoDate)
+	late := now > due
+	if strict && late {
+		return apiError{409, "Срок сдачи истёк. Приём работ закрыт."}
+	}
 	var id int64
-	err = a.db.QueryRowContext(ctx, `
-		INSERT INTO submissions (assignment_id, student_id, file_name, file, comment, submitted_at)
-		SELECT ?, ?, ?, ?, ?, ? WHERE ? IN (`+visibleIDs("assignments", r.user)+`)
+	err = tx.QueryRowContext(ctx, `
+		INSERT INTO submissions (assignment_id, student_id, file_name, file, comment, submitted_at,late)
+		VALUES(?,?,?,?,?,?,?)
 		ON CONFLICT (assignment_id, student_id) DO UPDATE SET file_name = excluded.file_name,
-			file = excluded.file, comment = excluded.comment, submitted_at = excluded.submitted_at, feedback=NULL, graded_at=NULL
+			file = excluded.file, late=excluded.late, comment = excluded.comment, submitted_at = excluded.submitted_at, feedback=NULL, graded_at=NULL
 		WHERE submissions.score IS NULL AND (?='' OR ?=CAST(1+(SELECT count(*) FROM submission_history WHERE submission_id=submissions.id) AS TEXT))
  AND (submissions.graded_at IS NULL OR ?=submissions.graded_at)
 		RETURNING id
-	`, assignmentID, r.user.ID, file.name, file.contents, comment, time.Now().UTC().Format(isoDate), assignmentID, r.user.ID, fields["version"], fields["version"], fields["returnedAt"]).Scan(&id)
+	`, assignmentID, r.user.ID, file.name, file.contents, comment, now, late, fields["version"], fields["version"], fields["returnedAt"]).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return apiError{http.StatusConflict, "Состояние работы изменилось. Обновите страницу перед отправкой."}
 	}
 	if err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
 		return err
 	}
 	writeID(w, http.StatusCreated, id)
@@ -338,10 +353,11 @@ func (a *app) reviewCurrent(r apiRequest, score any, feedback string, returning 
 		}
 		version = n
 	}
+	now := time.Now().UTC().Format(isoDate)
 	result, err := a.db.ExecContext(r.Context(), `UPDATE submissions SET score=?,feedback=?,graded_at=? WHERE id=?
- AND assignment_id IN (`+visibleIDs("assignments", r.user)+`) AND (score IS NOT NULL OR graded_at IS NULL) AND (NOT ? OR score IS NULL)
+ AND assignment_id IN (`+visibleIDs("assignments", r.user)+`) AND (? IS NULL OR ? <= (SELECT max_score FROM assignments WHERE id=assignment_id)) AND (score IS NOT NULL OR graded_at IS NULL) AND (NOT ? OR (score IS NULL AND EXISTS (SELECT 1 FROM assignments WHERE id=submissions.assignment_id AND archived=0 AND (strict_deadline=0 OR due_at>=?))))
  AND (? IS NULL OR ?=1+(SELECT count(*) FROM submission_history WHERE submission_id=submissions.id))`,
-		score, feedback, time.Now().UTC().Format(isoDate), r.PathValue("id"), r.user.ID, returning, version, version)
+		score, feedback, now, r.PathValue("id"), r.user.ID, score, score, returning, now, version, version)
 	if err != nil {
 		return err
 	}
