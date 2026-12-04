@@ -1,7 +1,9 @@
 package main
 
 import (
+	"database/sql"
 	"fmt"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -88,4 +90,54 @@ func TestMaterialAndLessonWithdrawal(t *testing.T) {
 		}
 	}
 	teacher.json("PUT", "/api/lessons/1/materials", map[string]any{"materialIds": []int{2}}, 404)
+}
+
+func TestMigrateExistingPublicationAndRevisionHistory(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "old.sqlite")
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.Exec(schema); err != nil {
+		t.Fatal(err)
+	}
+	if err = migrateAccounts(db); err != nil {
+		t.Fatal(err)
+	}
+	tx, err := db.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = insertDemoCourse(tx, func(int, int) string { return "2020-04-15T13:00:00.000Z" }); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = tx.Exec(`INSERT INTO lesson_tasks VALUES (1,1);
+	UPDATE submissions SET file=x'6162', submitted_at='2020-04-16T08:00:00.000Z' WHERE assignment_id=3`); err != nil {
+		t.Fatal(err)
+	}
+	if err = tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	if err = db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	server := startTestServer(t, path, t.TempDir())
+	student := signIn(t, server, roleStudent)
+	room := readJSON[classroomState](t, student.request("GET", "/api/classroom", "", nil, nil, 200))
+	seen := 0
+	for _, task := range room.Assignments {
+		if task.StrictDeadline || task.Archived || task.AllowRecording != (task.ID == 1) {
+			t.Fatalf("changed existing publication defaults: %+v", task)
+		}
+		if task.ID == 3 {
+			work := task.Submission
+			if work == nil || !work.Late || len(work.History) != 1 || work.History[0].Late {
+				t.Fatalf("incorrect late backfill: %+v", work)
+			}
+			seen++
+		}
+	}
+	if seen != 1 {
+		t.Fatal("legacy submission missing")
+	}
 }
