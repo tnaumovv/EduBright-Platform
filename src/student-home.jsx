@@ -5,7 +5,7 @@ import { WeekAgenda } from './week-agenda';
 import { CourseSummary } from "./course-summary";
 import { MagneticButton, RiseTitle } from "./components/ui/dashboard-motion";
 import { useEffect, useState } from 'react';
-import { reviewedAssignments, request, shortDay, time } from './classroom.js';
+import { enrollmentLabel, reviewedAssignments, request, shortDay, time } from './classroom.js';
 import { Icon } from './icons.jsx';
 import { olderBookIds, recentBook, recentBookKey, savedPage } from './reading-progress.js';
 import { studentAgenda } from './student-agenda.js';
@@ -56,7 +56,7 @@ export function StudentHome({ data, open }) {
   const comments = reviewedAssignments(data.assignments).filter(({submission}) => !submission.feedbackRead && submission.feedback?.trim());
   return <div className="student-home">
     <header className="page-heading"><div><RiseTitle className="page-title" text={t("Привет, {0}!", data.user.firstName)} />
-      <p className="page-subtitle">{t("Китайский язык ·")} {data.enrollment.mode === 'group' ? data.enrollment.groupName : t("Индивидуальные занятия")}</p></div></header>
+      <p className="page-subtitle">{t("Китайский язык ·")} {enrollmentLabel(data.enrollment)}</p></div></header>
     <FeaturedLesson lesson={lesson} now={now} teacherName={data.enrollment.teacherName} open={open} />
     <CourseSummary data={data} />
     <section className="student-followup panel" aria-label={t("Ближайшее действие")}>

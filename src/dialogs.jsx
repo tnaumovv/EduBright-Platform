@@ -13,7 +13,7 @@ import { FileUploadCard } from './components/ui/file-upload-card';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Icon } from './icons.jsx';
 import {
-  dateTimeInput, day, fromAstanaInput, isTeacher, platformName, time,
+  enrollmentLabel, groupLabel, dateTimeInput, day, fromAstanaInput, isTeacher, platformName, time,
 } from './classroom.js';
 import { Button, GradePoints, LessonDate, PlatformBadge, Status, Tile } from './views.jsx';
 
@@ -270,7 +270,9 @@ function Account({ data, switchRole, switching, roleError }) {
         <ProfileAvatar user={data.user} className="avatar" />
         <span className="row-copy"><strong>{data.user.name}</strong><small>{teacher ? t("Преподаватель") : t("Ученик")}</small></span>
       </div>
-      {!teacher && <div className="notice"><strong>{t("Формат занятий")}</strong><p>{data.enrollment.mode === 'group' ? data.enrollment.groupName : t("Индивидуальные занятия")}</p></div>}
+      {!teacher && <div className="notice"><strong>{t("Формат занятий")}</strong>{data.enrollment.groups?.length
+        ? data.enrollment.groups.map(group => <p key={group.id}>{[groupLabel(group.name), group.level, group.topic].filter(Boolean).join(' · ')}</p>)
+        : <p>{enrollmentLabel(data.enrollment)}</p>}</div>}
       {roleError && <p className="form-error" role="alert">{roleError}</p>}
       <div className="dialog-actions">
         {data.user.registered ? <LogoutButton/> : <>

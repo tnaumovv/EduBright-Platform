@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { Icon } from './icons.jsx';
 import { ProfileAvatar } from './profile-avatar.jsx';
 import { setTheme, useThemePreference } from './theme.js';
-import { isTeacher } from './classroom.js';
+import { enrollmentLabel, isTeacher } from './classroom.js';
 
 function photoFileError(file) {
   if (!file?.size) return t("Выберите непустой файл.");
@@ -69,7 +69,7 @@ export function Settings({data, open, mutate, busy}) {
           <LanguagePicker />
         </section>
         <section className="panel widget"><div className="section-head"><h2 className="panel-title">{t("Кабинет")}</h2></div>
-          <p className="page-subtitle">{isTeacher(data) ? t("Преподаватель") : data.enrollment.mode === 'group' ? data.enrollment.groupName : t("Индивидуальные занятия")}</p>
+          <p className="page-subtitle">{isTeacher(data) ? t("Преподаватель") : enrollmentLabel(data.enrollment)}</p>
           <button className="button secondary mt-4" type="button" onClick={event => open('account', null, event)}>{t("Открыть профиль")} <Icon name="chevron" size={16}/></button>
         </section>
       </div>
