@@ -166,7 +166,7 @@ func visibleIDs(table string, u user) string {
 	if u.Role == roleTeacher {
 		return "SELECT id FROM " + table + " WHERE teacher_id=?"
 	}
-	return "SELECT p.id FROM " + table + ` p JOIN enrollments e ON e.teacher_id=p.teacher_id WHERE e.student_id=? AND
+	return "SELECT p.id FROM " + table + ` p JOIN enrollments e ON e.teacher_id=p.teacher_id WHERE e.student_id=? AND p.archived=0 AND
  (p.audience IS NULL OR e.student_id IN (SELECT value FROM json_each(p.audience,'$.students'))
  OR EXISTS(SELECT 1 FROM active_group_members gm WHERE gm.student_id=e.student_id AND gm.group_id IN (SELECT value FROM json_each(p.audience,'$.groups')))
  OR EXISTS(SELECT 1 FROM course_members cm WHERE cm.student_id=e.student_id AND cm.course_id IN (SELECT value FROM json_each(p.audience,'$.courses'))))`

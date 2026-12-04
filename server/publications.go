@@ -33,6 +33,9 @@ func initPublications(tx *sql.Tx) error {
 func (a *app) registerPublicationRoutes() {
 	a.classroomMutation("PUT /api/assignments/{id}", roleTeacher, a.createAssignment)
 	a.classroomMutation("PUT /api/materials/{id}", roleTeacher, a.createMaterial)
+	for _, table := range []string{"assignments", "materials", "lessons"} {
+		a.classroomMutation("DELETE /api/"+table+"/{id}", roleTeacher, a.withdrawPublication(table))
+	}
 }
 
 func (a *app) withdrawPublication(table string) endpoint {
