@@ -42,7 +42,7 @@ func TestPublicationsFollowCurrentGroupMembership(t *testing.T) {
 	}
 	pupils[6].upload("/api/assignments/"+taskID.String()+"/submit", "work.txt", "ответ", nil, 201)
 	pupils[5].upload("/api/assignments/"+taskID.String()+"/submit", "work.txt", "ответ", nil, 404)
-	teacher.json("PUT", fmt.Sprintf("/api/groups/%d", first), map[string]any{"name": "201", "members": append(append([]int64{}, ids[1:5]...), ids[7])}, 200)
+	teacher.json("PUT", fmt.Sprintf("/api/groups/%d", first), map[string]any{"name": "201", "baseMembers": ids[:5], "members": append(append([]int64{}, ids[1:5]...), ids[7])}, 200)
 	if course := state(pupils[0]); len(course.Lessons) != 0 || len(course.Materials) != 0 || course.Enrollment.Mode != "individual" {
 		t.Fatal("former group member still sees group content")
 	}

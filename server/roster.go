@@ -1,6 +1,11 @@
 package main
 
-import "database/sql"
+import (
+	"database/sql"
+	"encoding/json"
+	"net/http"
+	"slices"
+)
 
 func initRoster(tx *sql.Tx) error {
 	var installed bool
@@ -35,4 +40,94 @@ func initRoster(tx *sql.Tx) error {
 				JOIN active_group_members gm ON gm.group_id=l.group_id WHERE c.archived=0;
 	`)
 	return err
+}
+
+func rosterIDs(raw any) ([]int64, error) {
+	values, ok := raw.([]any)
+	if !ok {
+		return nil, apiError{400, "Передайте список выбранных получателей."}
+	}
+	ids := make([]int64, len(values))
+	for i, item := range values {
+		id, err := integerField(item, "Идентификатор", 1, 1<<52)
+		if err != nil {
+			return nil, err
+		}
+		ids[i] = int64(id)
+	}
+	slices.Sort(ids)
+	if len(slices.Compact(ids)) != len(ids) {
+		return nil, apiError{400, "Проверьте выбранные группы и учеников."}
+	}
+	return ids, nil
+}
+
+const rosterConflict = "Состав изменился в другом окне. Обновите список участников и проверьте выбор."
+
+// Each scope is a fixed, server-owned SQL fragment and includes a single owner placeholder.
+// Archived links stay in their original tables and never participate in active selections.
+type rosterLinks struct {
+	field, baseline        string
+	column, source, insert string
+}
+
+var groupRoster = rosterLinks{
+	"members", "baseMembers", "student_id", "group_members WHERE group_id=?",
+	`INSERT INTO group_members SELECT ?,student_id FROM enrollments WHERE teacher_id=? AND student_id IN (SELECT value FROM json_each(?))`,
+}
+var studentGroups = rosterLinks{
+	"groups", "baseGroups", "group_id", "group_members WHERE student_id=? AND group_id IN (SELECT id FROM course_groups WHERE archived=0)",
+	`INSERT INTO group_members(student_id,group_id) SELECT ?,id FROM course_groups WHERE archived=0 AND teacher_id=? AND id IN (SELECT value FROM json_each(?))`,
+}
+var courseGroups = rosterLinks{
+	"groups", "baseGroups", "group_id", "course_group_links WHERE course_id=? AND group_id IN (SELECT id FROM course_groups WHERE archived=0)",
+	`INSERT INTO course_group_links SELECT ?,id FROM course_groups WHERE archived=0 AND teacher_id=? AND id IN (SELECT value FROM json_each(?))`,
+}
+var courseStudents = rosterLinks{
+	"students", "baseStudents", "student_id", "course_students WHERE course_id=?",
+	`INSERT INTO course_students SELECT ?,student_id FROM enrollments WHERE teacher_id=? AND student_id IN (SELECT value FROM json_each(?))`,
+}
+
+func (links rosterLinks) save(tx *sql.Tx, fields map[string]any, ownerID, teacherID int64, creating bool) error {
+	value, included := fields[links.field]
+	if !included && !creating {
+		return nil
+	}
+	ids, err := rosterIDs(value)
+	if err != nil {
+		return err
+	}
+	if !creating {
+		var raw string
+		query := "SELECT json_group_array(" + links.column + " ORDER BY " + links.column + ") FROM " + links.source
+		if err := tx.QueryRow(query, ownerID).Scan(&raw); err != nil {
+			return err
+		}
+		var current []int64
+		if err := json.Unmarshal([]byte(raw), &current); err != nil {
+			return err
+		}
+		if slices.Equal(ids, current) {
+			return nil
+		}
+		if baseValue, present := fields[links.baseline]; present {
+			base, err := rosterIDs(baseValue)
+			if err != nil {
+				return err
+			}
+			if slices.Equal(ids, base) {
+				return nil
+			}
+			if !slices.Equal(base, current) {
+				return apiError{http.StatusConflict, rosterConflict}
+			}
+		} else if links.field == "members" {
+			// Group metadata forms predating baseline support also posted every checkbox.
+			return apiError{http.StatusConflict, rosterConflict}
+		}
+		if _, err := tx.Exec("DELETE FROM "+links.source, ownerID); err != nil {
+			return err
+		}
+	}
+	return insertOwnedLinks(tx, ids, links.insert, ownerID, teacherID)
 }

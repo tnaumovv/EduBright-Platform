@@ -70,19 +70,7 @@ func readCourses(ctx context.Context, tx *sql.Tx, u user) ([]course, error) {
 
 // Link replacement runs inside the caller's transaction. Selecting only the teacher's rows
 // makes a foreign ID or a duplicate fail before the new selection can be committed.
-func insertOwnedLinks(tx *sql.Tx, selection any, query string, entityID, teacherID int64) error {
-	items, ok := selection.([]any)
-	if !ok {
-		return apiError{400, "Передайте список выбранных получателей."}
-	}
-	ids := make([]int, len(items))
-	for i, item := range items {
-		id, err := integerField(item, "Идентификатор", 1, 1<<52)
-		if err != nil {
-			return err
-		}
-		ids[i] = id
-	}
+func insertOwnedLinks(tx *sql.Tx, ids []int64, query string, entityID, teacherID int64) error {
 	encoded, err := json.Marshal(ids)
 	if err != nil {
 		return err
@@ -125,7 +113,7 @@ func (a *app) saveCourse(w http.ResponseWriter, r apiRequest) error {
 		err = tx.QueryRow("INSERT INTO courses(teacher_id,name,level,description) VALUES(?,?,?,?) RETURNING id", r.user.ID, name, level, description).Scan(&id)
 	} else {
 		status = http.StatusOK
-		err = tx.QueryRow("UPDATE courses SET name=?,level=?,description=? WHERE id=? AND teacher_id=? RETURNING id", name, level, description, r.PathValue("id"), r.user.ID).Scan(&id)
+		err = tx.QueryRow("UPDATE courses SET name=?,level=?,description=? WHERE archived=0 AND id=? AND teacher_id=? RETURNING id", name, level, description, r.PathValue("id"), r.user.ID).Scan(&id)
 	}
 	if err == sql.ErrNoRows {
 		return apiError{404, "Курс не найден."}
@@ -133,19 +121,10 @@ func (a *app) saveCourse(w http.ResponseWriter, r apiRequest) error {
 	if err != nil {
 		return err
 	}
-	if _, err = tx.Exec("DELETE FROM course_group_links WHERE course_id=?", id); err != nil {
-		return err
-	}
-	if _, err = tx.Exec("DELETE FROM course_students WHERE course_id=?", id); err != nil {
-		return err
-	}
-	if err = insertOwnedLinks(tx, r.fields["groups"], `INSERT INTO course_group_links SELECT ?,id FROM course_groups
-		WHERE teacher_id=? AND id IN (SELECT value FROM json_each(?))`, id, r.user.ID); err != nil {
-		return err
-	}
-	if err = insertOwnedLinks(tx, r.fields["students"], `INSERT INTO course_students SELECT ?,student_id FROM enrollments
-		WHERE teacher_id=? AND student_id IN (SELECT value FROM json_each(?))`, id, r.user.ID); err != nil {
-		return err
+	for _, links := range []rosterLinks{courseGroups, courseStudents} {
+		if err = links.save(tx, r.fields, id, r.user.ID, r.Method == http.MethodPost); err != nil {
+			return err
+		}
 	}
 	if err = tx.Commit(); err != nil {
 		return err
@@ -168,11 +147,7 @@ func (a *app) setStudentGroups(w http.ResponseWriter, r apiRequest) error {
 	if err != nil {
 		return err
 	}
-	if _, err = tx.Exec("DELETE FROM group_members WHERE student_id=?", id); err != nil {
-		return err
-	}
-	if err = insertOwnedLinks(tx, r.fields["groups"], `INSERT INTO group_members(student_id,group_id)
-		SELECT ?,id FROM course_groups WHERE teacher_id=? AND id IN (SELECT value FROM json_each(?))`, id, r.user.ID); err != nil {
+	if err = studentGroups.save(tx, r.fields, id, r.user.ID, false); err != nil {
 		return err
 	}
 	if err = tx.Commit(); err != nil {

@@ -71,7 +71,7 @@ func (a *app) saveGroup(w http.ResponseWriter, r apiRequest) error {
 	if r.Method == http.MethodPost {
 		err = tx.QueryRow("INSERT INTO course_groups(teacher_id,name,level,topic,color) VALUES(?,?,COALESCE(?,''),COALESCE(?,''),COALESCE(?,'blue')) RETURNING id", r.user.ID, name, level, topic, color).Scan(&id)
 	} else {
-		err = tx.QueryRow("UPDATE course_groups SET name=?,level=COALESCE(?,level),topic=COALESCE(?,topic),color=COALESCE(?,color) WHERE id=? AND teacher_id=? RETURNING id", name, level, topic, color, r.PathValue("id"), r.user.ID).Scan(&id)
+		err = tx.QueryRow("UPDATE course_groups SET name=?,level=COALESCE(?,level),topic=COALESCE(?,topic),color=COALESCE(?,color) WHERE id=? AND teacher_id=? AND archived=0 RETURNING id", name, level, topic, color, r.PathValue("id"), r.user.ID).Scan(&id)
 	}
 	if err == sql.ErrNoRows {
 		return apiError{404, "Группа не найдена."}
@@ -79,11 +79,7 @@ func (a *app) saveGroup(w http.ResponseWriter, r apiRequest) error {
 	if err != nil {
 		return err
 	}
-	if _, err = tx.Exec("DELETE FROM group_members WHERE group_id=?", id); err != nil {
-		return err
-	}
-	if err = insertOwnedLinks(tx, r.fields["members"], `INSERT INTO group_members SELECT ?,student_id FROM enrollments
-		WHERE teacher_id=? AND student_id IN (SELECT value FROM json_each(?))`, id, r.user.ID); err != nil {
+	if err = groupRoster.save(tx, r.fields, id, r.user.ID, r.Method == http.MethodPost); err != nil {
 		return err
 	}
 	if err = tx.Commit(); err != nil {
