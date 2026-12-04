@@ -73,18 +73,39 @@ export function gradedAssignments(items) {
     .sort((a, b) => Date.parse(b.submission.gradedAt) - Date.parse(a.submission.gradedAt));
 }
 
-export async function request(path, body, method = body === undefined ? 'GET' : 'POST') {
+function responseError(status, result) {
+  const message = serverMessage(result?.error) || t("Не удалось связаться с кабинетом. Попробуйте ещё раз.");
+  const error = new Error(message);
+  error.status = status;
+  return error;
+}
+
+function uploadFile(path, body, method, onProgress) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open(method, '/api' + path);
+    xhr.responseType = 'json';
+    xhr.upload.onprogress = event => {
+      if (event.lengthComputable && event.total) onProgress(Math.round(100 * event.loaded / event.total));
+    };
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300 && xhr.response !== null) resolve(xhr.response);
+      else reject(responseError(xhr.status, xhr.response));
+    };
+    xhr.onerror = xhr.onabort = () => reject(responseError(xhr.status));
+    xhr.send(body);
+  });
+}
+
+export async function request(path, body, method = body === undefined ? 'GET' : 'POST', onUploadProgress) {
   const isMultipart = body instanceof FormData;
+  if (isMultipart && onUploadProgress) return uploadFile(path, body, method, onUploadProgress);
   const response = await fetch('/api' + path, {
     method,
     body: isMultipart || body === undefined ? body : JSON.stringify(body),
     headers: body !== undefined && !isMultipart ? { 'Content-Type': 'application/json' } : undefined,
   });
   const result = await response.json().catch(() => null);
-  if (!response.ok || result === null) {
-    const error = new Error(serverMessage(result?.error) || t("Не удалось связаться с кабинетом. Попробуйте ещё раз."));
-    error.status = response.status;
-    throw error;
-  }
+  if (!response.ok || result === null) throw responseError(response.status, result);
   return result;
 }

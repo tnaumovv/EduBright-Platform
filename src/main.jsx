@@ -78,13 +78,13 @@ function App() {
     }
   }
 
-  async function mutate(path, body, message, method = 'POST') {
+  async function mutate(path, body, message, method = 'POST', onUploadProgress) {
     if (operation.current) return;
     operation.current = 'mutation';
     refreshVersion.current += 1;
     setBusy(true);
     try {
-      await request(path, body, method);
+      await request(path, body, method, onUploadProgress);
       await refreshClassroom('mutation');
       closeDialog();
       showToast(message);
