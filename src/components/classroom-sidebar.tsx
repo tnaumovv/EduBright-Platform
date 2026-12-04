@@ -1,3 +1,4 @@
+import { t } from '../i18n.js';
 import { useState } from "react";
 import {
   ArrowLeftRight, Award, BookMarked, BookOpen, CalendarDays, ChartNoAxesCombined,
@@ -38,10 +39,10 @@ interface ClassroomSidebarProps {
 function Contents({ data, nav, route, teacher, registered, switching, mobile, open, switchRole, closeMenu }: ClassroomSidebarProps) {
   const { collapsed } = useSidebar();
   const current = route.split("/")[0];
-  const accountAction = teacher ? "Кабинет ученика" : "Кабинет преподавателя";
+  const accountAction = teacher ? t("Кабинет ученика") : t("Кабинет преподавателя");
   return <>
     <SidebarHeader className="classroom-rail-header">
-      <a href="#overview" className="brand" aria-label="EduBright — обзор" onClick={closeMenu}>
+      <a href="#overview" className="brand" aria-label={t("EduBright — обзор")} onClick={closeMenu}>
         <img src="/assets/favicon.png" alt="" />
         {!collapsed && <span className="brand-name">Edu<strong>Bright</strong><small>.cn</small></span>}
       </a>
@@ -49,31 +50,31 @@ function Contents({ data, nav, route, teacher, registered, switching, mobile, op
     </SidebarHeader>
     {!collapsed && <div className="sidebar-course">
       <span className="sidebar-course-icon"><GraduationCap size={19} /></span>
-      <div className="sidebar-course-copy"><strong>Китайский язык</strong><small>{data.courses?.length === 1 ? data.courses[0].name : teacher ? "Кабинет преподавателя" : "Кабинет ученика"}</small></div>
+      <div className="sidebar-course-copy"><strong>{t("Китайский язык")}</strong><small>{data.courses?.length === 1 ? data.courses[0].name : teacher ? t("Кабинет преподавателя") : t("Кабинет ученика")}</small></div>
     </div>}
     <SidebarNav className="classroom-rail-scroll">
       {sections.map(({ label, routes }) => {
         const items = nav.filter(([id]) => routes.includes(id));
         if (!items.length) return null;
-        return <SidebarSection key={label} label={label} className="classroom-rail-section">
+        return <SidebarSection key={label} label={t(label)} className="classroom-rail-section">
           {items.map(([id, , name]) => {
             const Glyph = teacher && id === "grades" ? ClipboardCheck : routeIcons[id];
-            return <SidebarItem key={id} href={`#${id}`} aria-label={name} active={current === id}
-              icon={<Glyph size={18} strokeWidth={1.75} />} onClick={closeMenu}>{name}</SidebarItem>;
+            return <SidebarItem key={id} href={`#${id}`} aria-label={t(name)} active={current === id}
+              icon={<Glyph size={18} strokeWidth={1.75} />} onClick={closeMenu}>{t(name)}</SidebarItem>;
           })}
         </SidebarSection>;
       })}
     </SidebarNav>
     <SidebarFooter className="classroom-rail-footer">
-      <SidebarItem aria-label="Помощь" icon={<CircleHelp size={18} />} aria-haspopup="dialog"
-        onClick={(event) => open("help", null, event)}>Помощь</SidebarItem>
+      <SidebarItem aria-label={t("Помощь")} icon={<CircleHelp size={18} />} aria-haspopup="dialog"
+        onClick={(event) => open("help", null, event)}>{t("Помощь")}</SidebarItem>
       {!registered && <>
-      <SidebarItem href="/?account=teacher" icon={<GraduationCap size={18}/>} aria-label="Регистрация преподавателя">Регистрация преподавателя</SidebarItem>
-      <SidebarItem href="/?account=login" icon={<ArrowLeftRight size={18}/>} aria-label="Войти">Войти</SidebarItem>
+      <SidebarItem href="/?account=teacher" icon={<GraduationCap size={18}/>} aria-label={t("Регистрация преподавателя")}>{t("Регистрация преподавателя")}</SidebarItem>
+      <SidebarItem href="/?account=login" icon={<ArrowLeftRight size={18}/>} aria-label={t("Войти")}>{t("Войти")}</SidebarItem>
       <SidebarItem aria-label={accountAction} icon={<ArrowLeftRight size={18} />} disabled={switching}
         onClick={() => switchRole(teacher ? "student" : "teacher")}>{accountAction}</SidebarItem>
       </>}
-      {!collapsed && !registered && <span className="brand-caption"><i className="demo-indicator" />Демо-кабинет</span>}
+      {!collapsed && !registered && <span className="brand-caption"><i className="demo-indicator" />{t("Демо-кабинет")}</span>}
     </SidebarFooter>
   </>;
 }
@@ -88,7 +89,7 @@ export function ClassroomSidebar(props: ClassroomSidebarProps) {
     try { localStorage.setItem(preferenceKey, String(next)); } catch { /* The rail still works within the tab. */ }
   }
   return <Sidebar variant={props.mobile ? "default" : "collapsible"} width={240} collapsedWidth={64}
-    className="sidebar" aria-label="Разделы кабинета" collapsed={collapsed} onCollapsedChange={onCollapsedChange}>
+    className="sidebar" aria-label={t("Разделы кабинета")} collapsed={collapsed} onCollapsedChange={onCollapsedChange}>
     <Contents {...props} />
   </Sidebar>;
 }

@@ -1,3 +1,4 @@
+import { t } from '../../i18n.js';
 "use client";
 
 /**
@@ -341,7 +342,7 @@ export const Sidebar = React.forwardRef<HTMLElement, SidebarProps>(
               role="separator"
               tabIndex={0}
               aria-orientation="vertical"
-              aria-label="Изменить ширину меню"
+              aria-label={t("Изменить ширину меню")}
               aria-valuemin={minWidth}
               aria-valuemax={maxWidth}
               aria-valuenow={Math.round(resize.width)}
@@ -420,7 +421,7 @@ export const SidebarHeader = React.forwardRef<
       data-collapsed={collapsed ? "true" : "false"}
       role={expandFromHeader ? "button" : undefined}
       tabIndex={expandFromHeader ? 0 : undefined}
-      aria-label={expandFromHeader ? "Развернуть меню" : undefined}
+      aria-label={expandFromHeader ? t("Развернуть меню") : undefined}
       onClick={(e) => {
         onClick?.(e);
         if (expandFromHeader) toggleCollapsed();
@@ -831,7 +832,7 @@ export const SidebarToggle = React.forwardRef<
         data-slot="sidebar-toggle"
         data-collapsed={collapsed ? "true" : "false"}
         onClick={toggle}
-        aria-label={collapsed ? "Развернуть меню" : "Свернуть меню"}
+        aria-label={collapsed ? t("Развернуть меню") : t("Свернуть меню")}
         aria-expanded={!collapsed}
         className={cn(
           "flex size-7 shrink-0 items-center justify-center rounded-[var(--primitive-radius-control-sm,0.625rem)] outline-none",
