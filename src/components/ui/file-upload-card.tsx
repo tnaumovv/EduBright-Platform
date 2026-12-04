@@ -47,7 +47,7 @@ export function FileUploadCard({
     const next = files[0];
     const issue = files.length > 1 ? t('Прикрепите один файл.') : validate?.(next);
     setError(issue || '');
-    onChange(issue ? null : next);
+    if (!issue) onChange(next);
   }
 
   function remove() {
@@ -82,7 +82,7 @@ export function FileUploadCard({
       <input hidden ref={input} type="file" name={name} accept={accept} disabled={locked} aria-label={title}
         onChange={event => { choose(event.currentTarget.files); event.currentTarget.value = ''; }} />
     </div>
-    {error && !file && <p className="form-error" role="alert">{error}</p>}
+    {error && <p className="form-error" role="alert">{error}</p>}
     <AnimatePresence initial={false} mode="wait">
       {file && <motion.div key={file.name + '/' + file.lastModified + '/' + file.size} className="upload-file"
         initial={reduceMotion ? false : { opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }}

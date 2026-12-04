@@ -19,6 +19,7 @@
 .upload-card-head h3 { margin: 0; font-size: 16px; line-height: 1.33; font-weight: 700; }
 .upload-card-head p { margin: 3px 0 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
 .upload-drop {
+  position: relative;
   display: flex; align-items: center; justify-content: center; flex-direction: column;
   gap: 7px; padding: 17px 12px; min-width: 0; background: var(--sheet-soft);
   border: 1.5px dashed var(--strong-line); border-radius: 13px; text-align: center;
@@ -27,6 +28,8 @@
 .upload-drop > svg { color: var(--theme-blue); }
 .upload-drop[data-dragging], .upload-drop:focus-within { border-color: var(--theme-blue); background: var(--blue-fill); }
 .upload-browse { min-height: 36px; padding: 7px 16px; border: 1px solid var(--strong-line); border-radius: 999px; background: var(--sheet); color: var(--ink); font-size: 13px; }
+/* Extend the native button's hit area without adding a second focus target. */
+.upload-browse::after { content: ""; position: absolute; inset: 0; border-radius: 13px; }
 .upload-browse:hover { border-color: var(--theme-blue); color: var(--theme-blue); }
 .upload-file { gap: 8px; min-width: 0; padding: 9px; border-radius: 12px; border: 1px solid var(--line); }
 .upload-extension {
