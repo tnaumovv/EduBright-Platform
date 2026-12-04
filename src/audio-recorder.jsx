@@ -20,11 +20,13 @@ export function RecordingMonitor({ session }) {
       if (now - lastSample < 40) return;
       lastSample = now;
       setElapsed(Math.floor((now - startedAt) / 100) / 10);
-      if (!graphic || !analyser) return;
+      if (!analyser) return;
 
       analyser.getByteTimeDomainData(samples);
       let peak = 0;
       for (const sample of samples) peak = Math.max(peak, Math.abs((sample - 128) / 128));
+      session.peaks.push(peak);
+      if (!graphic) return;
       const {width, height} = canvas.getBoundingClientRect();
       const scale = Math.min(window.devicePixelRatio || 1, 3);
       if (canvas.width !== Math.round(width * scale) || canvas.height !== Math.round(height * scale)) {

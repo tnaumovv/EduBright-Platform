@@ -1,5 +1,6 @@
 import { t } from './i18n.js';
 import { AudioPlayer } from './audio-player';
+import { capturedPreview, prepareRecording } from './audio-wave-data';
 import { RecordingMonitor } from './audio-recorder';
 import { useEffect, useRef, useState } from 'react';
 import { Mic, Square } from 'lucide-react';
@@ -7,13 +8,14 @@ import { Mic, Square } from 'lucide-react';
 export const isAudioFile = name => /\.(wav|mp3|m4a|ogg|webm|mp4)$/i.test(name);
 
 export function LocalAudio({ file }) {
-  const [url, setUrl] = useState('');
+  const [source, setSource] = useState(null);
   useEffect(() => {
-    const source = URL.createObjectURL(file);
-    setUrl(source);
-    return () => URL.revokeObjectURL(source);
+    const url = URL.createObjectURL(file);
+    setSource({file, url});
+    return () => URL.revokeObjectURL(url);
   }, [file]);
-  return url && <AudioPlayer preloadWaveform title={t('Прослушать перед сдачей')} src={url} />;
+  return source?.file === file && <AudioPlayer preloadWaveform file={file} preview={capturedPreview(file)}
+    title={t('Прослушать перед сдачей')} src={source.url} />;
 }
 
 function release(session) {
@@ -37,7 +39,7 @@ export function VoiceRecorder({ onFile, onActive }) {
   if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return null;
   async function start() {
     if (active.current) return;
-    const session = {};
+    const session = {peaks: []};
     active.current = session;
     setPhase('waiting');
     setError('');
@@ -66,7 +68,9 @@ export function VoiceRecorder({ onFile, onActive }) {
         session.source = session.context.createMediaStreamSource(session.stream);
         session.source.connect(session.analyser);
       }
-      const mimeType = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus'].find(type => MediaRecorder.isTypeSupported(type));
+      const playable = document.createElement('audio');
+      const mimeType = ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/webm;codecs=opus', 'audio/ogg;codecs=opus']
+        .find(type => MediaRecorder.isTypeSupported(type) && playable.canPlayType(type));
       if (!mimeType) throw new Error();
       const recorder = new MediaRecorder(session.stream, {mimeType, audioBitsPerSecond:96000});
       session.recorder = recorder;
@@ -76,13 +80,21 @@ export function VoiceRecorder({ onFile, onActive }) {
         if (active.current === session) setError('Запись прервалась. Попробуйте ещё раз или загрузите файл.');
         finish();
       };
-      recorder.onstop = () => {
+      recorder.onstop = async () => {
         if (active.current !== session) return;
-        const ext = mimeType.includes('mp4') ? 'm4a' : mimeType.includes('ogg') ? 'ogg' : 'webm';
-        const file = new File(chunks, t('Четыре тона.') + ext, {type:mimeType});
-        if (file.size && file.size <= 15 * 1024 * 1024) onFile(file);
-        else setError('Не удалось подготовить запись. Повторите или выберите файл.');
-        finish();
+        const duration = (performance.now() - session.startedAt) / 1000;
+        setPhase('preparing');
+        release(session);
+        try {
+          const blob = new Blob(chunks, {type: recorder.mimeType || mimeType});
+          if (!blob.size) throw new Error();
+          const file = await prepareRecording(blob, t('Четыре тона.'), session.peaks, duration);
+          if (active.current !== session) return;
+          if (file.size > 15 * 1024 * 1024) throw new Error();
+          onFile(file);
+        } catch {
+          if (active.current === session) setError('Не удалось подготовить запись. Повторите или выберите файл.');
+        } finally { finish(); }
       };
       recorder.start();
       session.startedAt = performance.now();
@@ -99,10 +111,10 @@ export function VoiceRecorder({ onFile, onActive }) {
   }
   return <div className="eb-recorder">
     {phase === 'recording' && <RecordingMonitor session={active.current}/>}
-    <button className="button secondary" type="button" disabled={phase === 'waiting'}
+    <button className="button secondary" type="button" disabled={phase === 'waiting' || phase === 'preparing'}
       onClick={phase === 'recording' ? stop : start}>
       {phase === 'recording' ? <Square size={15} fill="currentColor"/> : <Mic size={16}/>}
-      {phase === 'recording' ? t('Остановить запись') : phase === 'waiting' ? t('Ожидаем микрофон…') : t('Записать с микрофона')}</button>
+      {phase === 'recording' ? t('Остановить запись') : phase === 'preparing' ? t('Готовим запись…') : phase === 'waiting' ? t('Ожидаем микрофон…') : t('Записать с микрофона')}</button>
     {error && <p className="form-error" role="alert">{t(error)}</p>}
   </div>;
 }
