@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"net/http"
@@ -130,4 +131,14 @@ func (links rosterLinks) save(tx *sql.Tx, fields map[string]any, ownerID, teache
 		}
 	}
 	return insertOwnedLinks(tx, ids, links.insert, ownerID, teacherID)
+}
+
+type archivedRoster struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+func readArchivedRoster(ctx context.Context, tx *sql.Tx, teacherID int64, table string) ([]archivedRoster, error) {
+	return queryList(ctx, tx, "SELECT id,name FROM "+table+" WHERE archived=1 AND teacher_id=? ORDER BY name,id",
+		func(rows *sql.Rows, item *archivedRoster) error { return rows.Scan(&item.ID, &item.Name) }, teacherID)
 }

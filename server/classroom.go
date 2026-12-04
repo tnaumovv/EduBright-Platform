@@ -87,15 +87,17 @@ type lesson struct {
 }
 
 type classroomState struct {
-	Courses     []course      `json:"courses"`
-	Groups      []courseGroup `json:"groups,omitempty"`
-	Students    []enrollment  `json:"students,omitempty"`
-	Enrollment  enrollment    `json:"enrollment"`
-	User        user          `json:"user"`
-	Assignments []assignment  `json:"assignments"`
-	Submissions []submission  `json:"submissions"`
-	Materials   []material    `json:"materials"`
-	Lessons     []lesson      `json:"lessons"`
+	ArchivedGroups  []archivedRoster `json:"archivedGroups,omitempty"`
+	ArchivedCourses []archivedRoster `json:"archivedCourses,omitempty"`
+	Courses         []course         `json:"courses"`
+	Groups          []courseGroup    `json:"groups,omitempty"`
+	Students        []enrollment     `json:"students,omitempty"`
+	Enrollment      enrollment       `json:"enrollment"`
+	User            user             `json:"user"`
+	Assignments     []assignment     `json:"assignments"`
+	Submissions     []submission     `json:"submissions"`
+	Materials       []material       `json:"materials"`
+	Lessons         []lesson         `json:"lessons"`
 }
 
 func (a *app) classroom(w http.ResponseWriter, r apiRequest) error {
@@ -207,7 +209,16 @@ func (a *app) classroom(w http.ResponseWriter, r apiRequest) error {
 		return err
 	}
 	var groups []courseGroup
+	var archivedGroups, archivedCourses []archivedRoster
 	if isTeacher {
+		archivedGroups, err = readArchivedRoster(ctx, tx, r.user.ID, "course_groups")
+		if err != nil {
+			return err
+		}
+		archivedCourses, err = readArchivedRoster(ctx, tx, r.user.ID, "courses")
+		if err != nil {
+			return err
+		}
 		groups, err = queryList(ctx, tx, `SELECT g.id,g.name,g.level,g.topic,g.color,CASE WHEN EXISTS(SELECT 1 FROM accounts WHERE user_id=g.teacher_id) THEN g.invite_code ELSE '' END,(SELECT json_group_array(student_id) FROM group_members WHERE group_id=g.id) FROM course_groups g WHERE g.archived=0 AND g.teacher_id=? ORDER BY g.name`, func(row *sql.Rows, g *courseGroup) error {
 			var raw string
 			if err := row.Scan(&g.ID, &g.Name, &g.Level, &g.Topic, &g.Color, &g.InviteCode, &raw); err != nil {
@@ -260,7 +271,7 @@ func (a *app) classroom(w http.ResponseWriter, r apiRequest) error {
 	}
 
 	writeJSON(w, http.StatusOK, classroomState{
-		Courses: courses, Groups: groups, Students: students, User: r.user, Enrollment: enrolled, Assignments: assignments, Submissions: submissions, Materials: materials, Lessons: lessons,
+		ArchivedCourses: archivedCourses, ArchivedGroups: archivedGroups, Courses: courses, Groups: groups, Students: students, User: r.user, Enrollment: enrolled, Assignments: assignments, Submissions: submissions, Materials: materials, Lessons: lessons,
 	})
 	return nil
 }
