@@ -141,3 +141,16 @@ func TestMigrateExistingPublicationAndRevisionHistory(t *testing.T) {
 		t.Fatal("legacy submission missing")
 	}
 }
+
+func TestCannotReturnWorkWhenSubmissionsAreClosed(t *testing.T) {
+	server := testServer(t)
+	teacher, student := signIn(t, server, roleTeacher), signIn(t, server, roleStudent)
+	id := readID(t, student.upload("/api/assignments/1/submit", "work.txt", "answer", nil, 201))
+	path := "/api/submissions/" + id.String()
+	fields := map[string]any{"title": "HSK", "description": "练习", "module": "A1", "dueAt": time.Now().Add(-time.Hour).UTC().Format(isoDate), "maxScore": 100, "strictDeadline": true}
+	teacher.json("PUT", "/api/assignments/1", fields, 200)
+	teacher.json("POST", path+"/return", map[string]any{"feedback": "Исправьте тон"}, 409)
+	teacher.request("DELETE", "/api/assignments/1", "", nil, nil, 200)
+	teacher.json("POST", path+"/return", map[string]any{"feedback": "Исправьте тон"}, 409)
+	teacher.json("POST", path+"/grade", map[string]any{"score": 70}, 200)
+}
