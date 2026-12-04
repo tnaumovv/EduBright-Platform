@@ -20,20 +20,22 @@ type enrollment struct {
 	StudentID   int64           `json:"studentId"`
 	TeacherName string          `json:"teacherName"`
 	Email       string          `json:"email"`
+	FirstName   string          `json:"firstName,omitempty"`
+	LastName    string          `json:"lastName,omitempty"`
 	StudentName string          `json:"studentName"`
 	Mode        string          `json:"mode"`
 	GroupName   string          `json:"groupName"`
 }
 
 func readEnrollments(ctx context.Context, tx *sql.Tx, user user) ([]enrollment, error) {
-	return queryList(ctx, tx, `SELECT e.student_id,u.name,(SELECT json_group_array(json_object('id',g.id,'name',g.name,'level',g.level,'topic',g.topic) ORDER BY g.name,g.id)
+	return queryList(ctx, tx, `SELECT e.student_id,u.name,p.first_name,p.last_name,(SELECT json_group_array(json_object('id',g.id,'name',g.name,'level',g.level,'topic',g.topic) ORDER BY g.name,g.id)
  FROM course_groups g JOIN active_group_members gm ON gm.group_id=g.id WHERE gm.student_id=e.student_id AND g.teacher_id=e.teacher_id),teacher.name, COALESCE(a.email,'')
- FROM enrollments e JOIN users u ON u.id=e.student_id
+ FROM enrollments e JOIN users u ON u.id=e.student_id JOIN profiles p ON p.user_id=u.id
  JOIN users teacher ON teacher.id=e.teacher_id LEFT JOIN accounts a ON a.user_id=e.student_id
  WHERE e.teacher_id=? AND (e.student_id=? OR ?='teacher') ORDER BY u.name,e.student_id`,
 		func(rows *sql.Rows, e *enrollment) error {
 			var groups string
-			if err := rows.Scan(&e.StudentID, &e.StudentName, &groups, &e.TeacherName, &e.Email); err != nil {
+			if err := rows.Scan(&e.StudentID, &e.StudentName, &e.FirstName, &e.LastName, &groups, &e.TeacherName, &e.Email); err != nil {
 				return err
 			}
 			if err := json.Unmarshal([]byte(groups), &e.Groups); err != nil {

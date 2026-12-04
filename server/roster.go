@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"slices"
+	"strings"
+	"unicode/utf8"
 )
 
 func registerRosterRoutes(a *app) {
@@ -13,6 +15,7 @@ func registerRosterRoutes(a *app) {
 	a.classroomMutation("POST /api/courses/{id}/archive", roleTeacher, a.archiveCourse)
 	a.classroomMutation("POST /api/groups/{id}/restore", roleTeacher, a.restoreGroup)
 	a.classroomMutation("POST /api/courses/{id}/restore", roleTeacher, a.restoreCourse)
+	a.classroomMutation("PUT /api/students/{id}/name", roleTeacher, a.correctStudentName)
 }
 
 func initRoster(tx *sql.Tx) error {
@@ -173,6 +176,42 @@ func (a *app) setRosterStatus(w http.ResponseWriter, r apiRequest, update, missi
 		return apiError{404, missing}
 	}
 	if err != nil {
+		return err
+	}
+	writeID(w, http.StatusOK, id)
+	return nil
+}
+
+func (a *app) correctStudentName(w http.ResponseWriter, r apiRequest) error {
+	first, err := textField(r.fields["firstName"], "Имя", 60, false)
+	if err != nil {
+		return err
+	}
+	last, err := textField(r.fields["lastName"], "Фамилия", 60, false)
+	if err != nil {
+		return err
+	}
+	tx, err := a.db.BeginTx(r.Context(), nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	f, _ := utf8.DecodeRuneInString(first)
+	l, _ := utf8.DecodeRuneInString(last)
+	var id int64
+	err = tx.QueryRow(`UPDATE users SET name=?, initials=? WHERE role='student' AND id=?
+		AND EXISTS (SELECT 1 FROM enrollments WHERE student_id=users.id AND teacher_id=?) RETURNING id`,
+		first+" "+last, strings.ToUpper(string([]rune{f, l})), r.PathValue("id"), r.user.ID).Scan(&id)
+	if err == sql.ErrNoRows {
+		return apiError{404, "Ученик не найден."}
+	}
+	if err != nil {
+		return err
+	}
+	if _, err := tx.Exec("UPDATE profiles SET first_name=?,last_name=? WHERE user_id=?", first, last, id); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
 		return err
 	}
 	writeID(w, http.StatusOK, id)
