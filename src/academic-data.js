@@ -1,3 +1,5 @@
+import { locale } from './i18n.js';
+
 export const groupColors = {
   blue: 'Синий',
   rose: 'Розовый',
@@ -38,8 +40,10 @@ export function studentAssignmentList(data, studentId, groups, courses) {
     });
 }
 
-const plural = new Intl.PluralRules('ru');
+const pluralRules = new Map();
 export function countLabel(count, one, few, many) {
-  const word = {one, few, many}[plural.select(count)] || many;
+  const tag = locale();
+  if (!pluralRules.has(tag)) pluralRules.set(tag, new Intl.PluralRules(tag));
+  const word = { one, few, many }[pluralRules.get(tag).select(count)] || many;
   return count + ' ' + word;
 }
