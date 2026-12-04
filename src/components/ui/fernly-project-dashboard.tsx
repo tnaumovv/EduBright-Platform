@@ -1,3 +1,4 @@
+import { SelectField, keepDialogOnSelectEscape } from "./language-selector-dropdown";
 import { MagneticButton, RiseTitle, useCountUp, CountUp, E_OUT, E_P4, cardV } from "./dashboard-motion";
 import {
   useEffect,
@@ -1705,7 +1706,10 @@ function Dialog({ title, fields, submit, onClose, onSubmit }: { title: string; f
     const prev = document.activeElement as HTMLElement | null;
     boxRef.current?.querySelector<HTMLElement>("input,select")?.focus();
     const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") {
+        keepDialogOnSelectEscape(e);
+        if (!e.defaultPrevented) onClose();
+      }
       if (e.key === "Tab" && boxRef.current) {
         const els = [...boxRef.current.querySelectorAll<HTMLElement>("input,select,button")];
         const first = els[0];
@@ -1759,13 +1763,13 @@ function Dialog({ title, fields, submit, onClose, onSubmit }: { title: string; f
           <label key={f.name} className="grid gap-1.5 text-[13.5px] font-medium text-muted-foreground">
             {f.label}
             {f.type === "select" ? (
-              <select value={vals[f.name]} onChange={(e) => setVals((v) => ({ ...v, [f.name]: e.target.value }))} className={inputCls}>
+              <SelectField aria-label={f.label} value={vals[f.name]} onChange={(e) => setVals((v) => ({ ...v, [f.name]: e.target.value }))} className="h-12 w-full">
                 {f.options?.map((o) => (
                   <option key={o} value={o}>
                     {o}
                   </option>
                 ))}
-              </select>
+              </SelectField>
             ) : (
               <input
                 type={f.type}
@@ -2068,11 +2072,11 @@ function SettingsView({ theme, onTheme, accent, onAccent, weekStart, onWeekStart
                     </label>
                     <label className={labelCls}>
                       Time zone
-                      <select name="tz" value={draft.tz} onChange={(e) => set("tz", e.target.value)} className={inputCls}>
+                      <SelectField aria-label="Time zone" name="tz" value={draft.tz} onChange={(e) => set("tz", e.target.value)} className="h-12 w-full">
                         {TZS.map((z) => (
                           <option key={z}>{z}</option>
                         ))}
-                      </select>
+                      </SelectField>
                     </label>
                     <label className={`${labelCls} sm:col-span-2`}>
                       Bio
