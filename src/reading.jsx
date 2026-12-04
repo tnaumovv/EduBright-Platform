@@ -1,3 +1,4 @@
+import { canDiscard, useFormDraft } from './dialog-draft';
 import { FileUploadCard } from "./components/ui/file-upload-card";
 import { locale, t } from './i18n.js';
 import { SelectField, keepDialogOnSelectEscape } from "./components/ui/language-selector-dropdown";
@@ -109,6 +110,10 @@ function UploadDialog({ dismiss, added, genres }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [title, setTitle] = useState('');
+  const {form, check} = useFormDraft(Boolean(file));
+  function requestClose() {
+    if (!busy && canDiscard(check)) dismiss();
+  }
   function chooseFile(nextFile) {
     const oldDefault = file?.name.replace(/\.[^.]+$/, '').slice(0, 120);
     if (!title || title === oldDefault) setTitle(nextFile?.name.replace(/\.[^.]+$/, '').slice(0, 120) || '');
@@ -135,8 +140,8 @@ function UploadDialog({ dismiss, added, genres }) {
       dismiss();
     } catch (issue) { setError(issue.message); setBusy(false); }
   }
-  return <ReaderDialog title={t("Загрузить книгу")} description={t("Файл появится в вашей личной библиотеке.")} dismiss={dismiss} busy={busy}>
-    <form className="form-stack rd-form" onSubmit={submit}>
+  return <ReaderDialog title={t("Загрузить книгу")} description={t("Файл появится в вашей личной библиотеке.")} dismiss={requestClose} busy={busy}>
+    <form ref={form} className="form-stack rd-form" onSubmit={submit}>
       <FileUploadCard title={t("Файл книги")} description={t("TXT в UTF-8 или EPUB с открытым текстом, до 15 МБ.")}
         accept=".epub,.txt" file={file} onChange={chooseFile} validate={bookFileError}
         busy={busy} progress={busy ? progress : undefined} />
@@ -146,7 +151,7 @@ function UploadDialog({ dismiss, added, genres }) {
         <GenreInput genres={genres} />
       </div>
       {error && <p role="alert" className="form-error">{error}</p>}
-      <div className="dialog-actions"><Button onClick={dismiss} disabled={busy}>{t("Отмена")}</Button>
+      <div className="dialog-actions"><Button onClick={requestClose} disabled={busy}>{t("Отмена")}</Button>
         <Button kind="primary" type="submit" disabled={busy} symbol="upload">{busy ? t("Загружаем…") : t("Загрузить")}</Button></div>
     </form>
   </ReaderDialog>;
