@@ -1,0 +1,12 @@
+.roster-picker, .roster-archive { min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
+.roster-picker legend { padding-inline: 4px; font-weight: 650; }
+.roster-search input { width: 100%; }
+.roster-tools, .roster-archive-controls { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-block: 8px; }
+.roster-tools small, .roster-options small { color: var(--muted); }
+.roster-options { max-height: 160px; overflow-y: auto; }
+.roster-options label { display: flex; gap: 10px; align-items: center; overflow-wrap: anywhere; padding-block: 7px; cursor: pointer; }
+.roster-options input { width: 17px; height: 17px; flex-shrink: 0; accent-color: var(--brand); }
+.roster-options small { display: block; }
+.roster-archive { margin-top: 18px; }
+.roster-invite { display: grid; gap: 8px; justify-items: start; }
+.roster-invite input { max-width: 100%; }
