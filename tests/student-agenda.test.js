@@ -25,3 +25,20 @@ test('seven local calendar dates include both an upcoming lesson and a deadline 
   assert.deepEqual(agenda.days.get('2026-12-01').map(event => event.kind), ['lesson','assignment']);
   assert.equal(agenda.days.get('2026-12-06')[0].item.id, 2);
 });
+
+test('a returned submission kept after a transfer is not an upcoming task', () => {
+  const transferred = { ...task(1, 5, { returned: true }), historyOnly: true };
+  const agenda = studentAgenda({ lessons: [], assignments: [transferred, task(2, 8)] }, now);
+  assert.equal(agenda.task.id, 2);
+  assert.deepEqual([...agenda.days.values()].flat().map(event => event.item.id), [2]);
+});
+
+test('exclude cancelled lessons and closed deadlines while keeping late submissions available by default', () => {
+  const agenda = studentAgenda({
+    lessons: [{ ...lesson(1, 5, 'cancelled'), archived: true }],
+    assignments: [{ ...task(1, -5), strictDeadline: true }, task(2, -3)],
+  }, now);
+  assert.equal(agenda.task.id, 2);
+  assert.equal(agenda.join, undefined);
+  assert.deepEqual([...agenda.days.values()].flat().map(event => event.item.id), [2]);
+});

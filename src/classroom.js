@@ -46,7 +46,13 @@ export function enrollmentLabel(enrollment) {
 }
 
 export const isTeacher = (data) => data.user.role === 'teacher';
-export const isUpcoming = (lesson) => Date.parse(lesson.startsAt) + lesson.duration * 60_000 > Date.now();
+export const isUpcoming = (lesson) => !lesson.archived && Date.parse(lesson.startsAt) + lesson.duration * 60_000 > Date.now();
+
+export function canSubmitAssignment(assignment, now = Date.now()) {
+  return !assignment.historyOnly && !assignment.archived
+    && (!assignment.strictDeadline || Date.parse(assignment.dueAt) >= now)
+    && (!assignment.submission || assignment.submission.returned === true);
+}
 
 export function routeFromLocation() {
   const hash = window.location.hash.slice(1);

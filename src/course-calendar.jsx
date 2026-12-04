@@ -12,8 +12,8 @@ const capitalize = (value) => value.charAt(0).toUpperCase() + value.slice(1);
 
 function eventsByDate(data) {
   const entries = [
-    ...data.lessons.map((lesson) => ({ kind: 'lesson', id: lesson.id, at: lesson.startsAt, title: lesson.title })),
-    ...data.assignments.map((assignment) => ({ kind: 'assignment', id: assignment.id, at: assignment.dueAt, title: assignment.title })),
+    ...data.lessons.filter(item => !item.archived).map((lesson) => ({ kind: 'lesson', id: lesson.id, at: lesson.startsAt, title: lesson.title })),
+    ...data.assignments.filter(item => !item.historyOnly && !item.archived).map((assignment) => ({ kind: 'assignment', id: assignment.id, at: assignment.dueAt, title: assignment.title })),
   ].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   const dates = new Map();
   for (const item of entries) {
