@@ -88,7 +88,7 @@ export function VoiceRecorder({ onFile, onActive }) {
         try {
           const blob = new Blob(chunks, {type: recorder.mimeType || mimeType});
           if (!blob.size) throw new Error();
-          const file = await prepareRecording(blob, t('Четыре тона.'), session.peaks, duration);
+          const file = await prepareRecording(blob, t('Голосовой ответ.'), session.peaks, duration);
           if (active.current !== session) return;
           if (file.size > 15 * 1024 * 1024) throw new Error();
           onFile(file);

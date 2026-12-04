@@ -14,7 +14,7 @@ import { FileUploadCard } from './components/ui/file-upload-card';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Icon } from './icons.jsx';
 import {
-  enrollmentLabel, groupLabel, dateTimeInput, day, fromAstanaInput, isTeacher, platformName, time,
+  canSubmitAssignment, enrollmentLabel, groupLabel, dateTimeInput, day, fromAstanaInput, isTeacher, platformName, time,
 } from './classroom.js';
 import { Button, GradePoints, LessonDate, PlatformBadge, Status, Tile } from './views.jsx';
 
@@ -38,21 +38,27 @@ function FileDrop({ file, onChange, busy, disabled, progress }) {
     accept={formats} file={file} onChange={onChange} validate={validateFile} busy={busy} disabled={disabled} progress={progress} />;
 }
 
-function AssignmentForm({ data, initialAudience, mutate, busy }) {
+function AssignmentForm({ data, assignment, initialAudience, mutate, busy }) {
+  const graded = assignment && data.submissions.some(item => item.assignmentId === assignment.id && item.score != null);
   return (
-    <MutationForm action={t("Опубликовать задание")} busy={busy} save={(form) => mutate('/assignments', {
-      ...Object.fromEntries(form),
-      dueAt: fromAstanaInput(form.get('dueAt')),
-      maxScore: Number(form.get('maxScore')),
-    }, t("Задание опубликовано."))}>
-      <Field label={t("Название")} name="title" maxLength={120} required />
-      <Field label={t("Модуль")} name="module" maxLength={80} required />
-      <Field label={t("Условие")} name="description" type="textarea" maxLength={6000} required />
+    <MutationForm action={assignment ? t("Сохранить изменения") : t("Опубликовать задание")} busy={busy}
+      save={form => mutate(assignment ? `/assignments/${assignment.id}` : '/assignments', {
+        ...Object.fromEntries(form),
+        dueAt: fromAstanaInput(form.get('dueAt')),
+        maxScore: Number(form.get('maxScore')),
+        allowRecording: form.has('allowRecording'), strictDeadline: form.has('strictDeadline'),
+      }, assignment ? t("Задание обновлено.") : t("Задание опубликовано."), assignment ? 'PUT' : 'POST')}>
+      <Field label={t("Название")} name="title" defaultValue={assignment?.title} maxLength={120} required />
+      <Field label={t("Модуль")} name="module" defaultValue={assignment?.module} maxLength={80} required />
+      <Field label={t("Условие")} name="description" defaultValue={assignment?.description} type="textarea" maxLength={6000} required />
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label={t("Срок сдачи (Астана)")} name="dueAt" type="datetime-local" required />
-        <Field label={t("Максимальный балл")} name="maxScore" type="number" min="1" max="1000" defaultValue={100} required />
+        <Field label={t("Срок сдачи (Астана)")} name="dueAt" defaultValue={dateTimeInput(assignment?.dueAt)} type="datetime-local" required />
+        <Field label={t("Максимальный балл")} name="maxScore" type="number" min="1" max="1000" defaultValue={assignment?.maxScore ?? 100} readOnly={graded} required />
       </div>
-      <AudiencePicker data={data} initial={initialAudience} />
+      {graded && <p className="muted">{t("Максимальный балл зафиксирован после первой оценки.")}</p>}
+      <label className="prep-option"><input type="checkbox" name="allowRecording" defaultChecked={assignment?.allowRecording}/>{t("Разрешить запись с микрофона")}</label>
+      <label className="prep-option"><input type="checkbox" name="strictDeadline" defaultChecked={assignment?.strictDeadline}/>{t("Закрыть приём работ после срока сдачи")}</label>
+      <AudiencePicker data={data} editing={Boolean(assignment)} initial={assignment ? assignment.audience : initialAudience} />
     </MutationForm>
   );
 }
@@ -65,19 +71,21 @@ function putFile(form, file) {
   return form;
 }
 
-function MaterialForm({ data, initialAudience, mutate, busy }) {
+function MaterialForm({ data, material, initialAudience, mutate, busy }) {
   const [file, setFile] = useState(null);
   const [progress, setProgress] = useState(null);
   return (
-    <MutationForm action={t("Опубликовать материал")} busy={busy}
+    <MutationForm action={material ? t("Сохранить изменения") : t("Опубликовать материал")} busy={busy} hasDraft={Boolean(file)}
       save={form => {
         setProgress(null);
-        return mutate('/materials', putFile(form, file), t("Материал опубликован."), 'POST', setProgress);
+        const body = material && !file ? Object.fromEntries(form) : putFile(form, file);
+        return mutate(material ? `/materials/${material.id}` : '/materials', body, material ? t("Материал обновлён.") : t("Материал опубликован."), material ? 'PUT' : 'POST', setProgress);
       }}>
-      <Field label={t("Название")} name="title" maxLength={120} required />
-      <Field label={t("Описание")} name="description" type="textarea" maxLength={800} />
+      <Field label={t("Название")} name="title" defaultValue={material?.title} maxLength={120} required />
+      <Field label={t("Описание")} name="description" defaultValue={material?.description} type="textarea" maxLength={800} />
+      {material && <p>{t("Файл «{0}» сохранится, если оставить поле пустым.", material.fileName)}</p>}
       <FileDrop file={file} onChange={setFile} busy={busy} progress={progress} />
-      <AudiencePicker data={data} initial={initialAudience} />
+      <AudiencePicker data={data} editing={Boolean(material)} initial={material ? material.audience : initialAudience} />
     </MutationForm>
   );
 }
@@ -127,7 +135,7 @@ function VersionHistory({ work }) {
   if (!work.history?.length) return null;
   return <details className="dialog-text"><summary>{t("Предыдущие версии ·")} {work.history.length}</summary>
     {work.history.map((past, i) => <section className="notice" key={past.id}>
-      <strong>{t("Версия")} {i + 1} · {day(past.submittedAt)}, {time(past.submittedAt)}</strong>
+      <strong>{t("Версия")} {i + 1} · {day(past.submittedAt)}, {time(past.submittedAt)}{past.late && " · " + t("Сдано с опозданием")}</strong>
       <AttachedFile submission={{id: work.id, fileName: past.fileName}} historyId={past.id} />
       {past.comment && <p>{t("Комментарий ученика ·")} {past.comment}</p>}
       {past.feedback && <p>{t("На доработку ·")} {past.feedback}</p>}
@@ -136,13 +144,16 @@ function VersionHistory({ work }) {
 }
 
 function GradeForm({ submission, assignment, mutate, busy }) {
-  const [returning, setReturning] = useState(false);
+  const [revisionSelected, setReturning] = useState(false);
+  const revisionsOpen = canSubmitAssignment(assignment);
+  const returning = revisionsOpen && revisionSelected;
   return <>
+    {submission.late && <span className="status warm">{t("Сдано с опозданием")}</span>}
     <AttachedFile submission={submission} />
     <VersionHistory work={submission} />
     {submission.comment && <div className="notice"><strong>{t("Комментарий ученика")}</strong><p>{submission.comment}</p></div>}
     {submission.returned ? <div className="notice"><strong>{t("На доработке у ученика")}</strong><p>{submission.feedback}</p></div> : <>
-      {submission.score == null && <div className="filter-tabs" aria-label={t("Решение преподавателя")}>
+      {submission.score == null && revisionsOpen && <div className="filter-tabs" aria-label={t("Решение преподавателя")}>
         <button type="button" className={`filter-tab ${!returning ? 'active' : ''}`} aria-pressed={!returning} disabled={busy} onClick={() => setReturning(false)}>{t("Выставить оценку")}</button>
         <button type="button" className={`filter-tab ${returning ? 'active' : ''}`} aria-pressed={returning} disabled={busy} onClick={() => setReturning(true)}>{t("Вернуть на доработку")}</button>
       </div>}
@@ -160,12 +171,15 @@ function GradeForm({ submission, assignment, mutate, busy }) {
   </>;
 }
 
-function AssignmentDetails({ assignment, toneLesson, teacher, submissions, mutate, busy, open }) {
+function AssignmentDetails({ assignment, teacher, submissions, mutate, busy, open }) {
   const [file, setFile] = useState(null);
   const [progress, setProgress] = useState(null);
   const [recording, setRecording] = useState(false);
   const submission = assignment.submission;
   const graded = submission?.score != null;
+  const deadlineClosed = assignment.strictDeadline && Date.parse(assignment.dueAt) < Date.now();
+  let deadlineNote = t("Работы после срока принимаются с отметкой об опоздании.");
+  if (assignment.strictDeadline) deadlineNote = deadlineClosed ? t("Срок сдачи истёк. Приём работ закрыт.") : t("После срока сдачи приём работ закроется.");
   return (
     <>
       <div className="lesson-meta">
@@ -176,15 +190,21 @@ function AssignmentDetails({ assignment, toneLesson, teacher, submissions, mutat
       <div className="dialog-text">
         <h3>{t("Условие задания")}</h3>
         <p>{assignment.description}</p>
+        {!assignment.historyOnly && !assignment.archived && !graded && (teacher || !deadlineClosed) &&
+          <p className="muted">{deadlineNote}</p>}
       </div>
       {teacher ? (
         <div className="dialog-text">
+          {assignment.archived ? <span className="status">{t("Снято с публикации")}</span> : <div className="dialog-actions">
+            <Button symbol="edit" onClick={event => open('assignment-form', assignment.id, event)}>{t("Редактировать")}</Button>
+            <Button onClick={event => open('withdraw-assignment', assignment.id, event)}>{t("Снять с публикации")}</Button>
+          </div>}
           <h3>{t("Работы учеников")}</h3>
           {submissions.length ? submissions.map((item) => (
             <button type="button" className="search-result" key={item.id}
               onClick={(event) => open('grade-form', item.id, event)}>
               <Tile symbol="review" tone="blue" />
-              <span className="row-copy"><strong>{item.studentName}</strong><small>{day(item.submittedAt)}</small></span>
+              <span className="row-copy"><strong>{item.studentName}</strong><small>{day(item.submittedAt)}{item.late && " · " + t("Сдано с опозданием")}</small></span>
               {item.score != null ? <GradePoints score={item.score} maxScore={assignment.maxScore} />
                 : <Icon name="chevron" size={17} />}
             </button>
@@ -192,6 +212,7 @@ function AssignmentDetails({ assignment, toneLesson, teacher, submissions, mutat
         </div>
       ) : (
         <>
+          {assignment.historyOnly && <p className="notice">{t("Работа сохранена в истории. Повторная сдача закрыта.")}</p>}
           {submission && (
             <div className="dialog-text">
               <h3>{t("Отправленная работа · версия")} {submissionVersion(submission)}</h3>
@@ -207,15 +228,17 @@ function AssignmentDetails({ assignment, toneLesson, teacher, submissions, mutat
               <GradePoints score={submission.score} maxScore={assignment.maxScore} />
               {submission.feedback && <p>{submission.feedback}</p>}
             </div>
+          ) : assignment.historyOnly ? null : deadlineClosed ? (
+            <p className="notice">{t("Срок сдачи истёк. Приём работ закрыт.")}</p>
           ) : (
-            <MutationForm action={submission?.returned ? t("Отправить исправленную версию") : submission ? t("Заменить работу") : t("Отправить работу")} busy={busy || recording}
+            <MutationForm action={submission?.returned ? t("Отправить исправленную версию") : submission ? t("Заменить работу") : t("Отправить работу")} busy={busy || recording} hasDraft={Boolean(file || recording)}
               save={form => {
                 setProgress(null);
                 form.set('version', String(submission ? submissionVersion(submission) : 0));
                 if (submission?.returned) form.set('returnedAt', submission.gradedAt);
                 return mutate(`/assignments/${assignment.id}/submit`, putFile(form, file), t("Работа отправлена на проверку."), 'POST', setProgress);
               }}>
-              {toneLesson && <VoiceRecorder onFile={setFile} onActive={setRecording} />}
+              {assignment.allowRecording && <VoiceRecorder onFile={setFile} onActive={setRecording} />}
               <FileDrop file={file} onChange={setFile} busy={busy} disabled={recording} progress={progress} />
               {file && isAudioFile(file.name) && <LocalAudio file={file} />}
               <Field label={t("Комментарий к работе")} name="comment" type="textarea" maxLength={1200}
@@ -239,6 +262,7 @@ function PreparationForm({ lesson, materials, mutate, busy }) {
 }
 
 function LessonDetails({ lesson, open, teacher }) {
+  if (lesson.archived) return <p className="notice">{t("Урок отменён.")}</p>;
   return (
     <>
       <div className="lesson-meta"><LessonDate lesson={lesson} /><PlatformBadge platform={lesson.platform} /></div>
@@ -313,14 +337,14 @@ function dialogParts(dialog, data, actions, liveData) {
         <div className="notice"><strong>{t("Комментарий преподавателя")}</strong>
           <p>{work.feedback || t("Преподаватель выставил балл без комментария.")}</p></div>
         <AttachedFile submission={work} />
-        <Button onClick={event => actions.open('assignment', id, event)}>{work.returned ? t("Исправить работу") : t("Открыть задание")}</Button>
+        <Button onClick={event => actions.open('assignment', id, event)}>{work.returned && canSubmitAssignment(assignment) ? t("Исправить работу") : t("Открыть задание")}</Button>
       </>];
     }
     case 'assignment': {
       const assignment = data.assignments.find((item) => item.id === id);
       if (!assignment) break;
       return [assignment.title, assignment.module,
-        <AssignmentDetails toneLesson={data.lessons.some(lesson => lesson.assignmentId === id)} assignment={assignment} teacher={teacher} {...actions}
+        <AssignmentDetails assignment={assignment} teacher={teacher} {...actions}
           submissions={data.submissions.filter((item) => item.assignmentId === id)} />];
     }
     case 'lesson': {
@@ -328,22 +352,45 @@ function dialogParts(dialog, data, actions, liveData) {
       if (!lesson) break;
       return [lesson.title, t("{0} · время по Астане", platformName(lesson.platform)), <LessonDetails lesson={lesson} open={actions.open} teacher={teacher} />];
     }
-    case 'assignment-form':
+    case 'assignment-form': {
+      const assignment = data.assignments.find(item => item.id === id);
+      if (!teacher || (id != null && (!assignment || assignment.archived))) break;
+      return [assignment ? t("Редактировать задание") : t("Создать задание"), t("Укажите срок сдачи и получателей."),
+        <AssignmentForm assignment={assignment} initialAudience={initialAudience} data={liveData} {...actions} />];
+    }
+    case 'material-form': {
+      const material = data.materials.find(item => item.id === id);
+      if (!teacher || (id != null && (!material || material.archived))) break;
+      return [material ? t("Редактировать материал") : t("Добавить материал"), t("Файл появится в материалах курса."),
+        <MaterialForm material={material} initialAudience={initialAudience} data={liveData} {...actions} />];
+    }
+    case 'withdraw-assignment':
+    case 'withdraw-material':
+    case 'cancel-lesson': {
       if (!teacher) break;
-      return [t("Создать задание"), t("Укажите срок сдачи и получателей."), <AssignmentForm initialAudience={initialAudience} data={data} {...actions} />];
-    case 'material-form':
-      if (!teacher) break;
-      return [t("Добавить материал"), t("Файл появится в материалах курса."), <MaterialForm initialAudience={initialAudience} data={data} {...actions} />];
+      const lesson = kind === 'cancel-lesson';
+      const table = lesson ? 'lessons' : kind === 'withdraw-material' ? 'materials' : 'assignments';
+      const item = data[table].find(entry => entry.id === id);
+      if (!item || item.archived) break;
+      const label = lesson ? t("Отменить урок") : t("Снять с публикации");
+      const message = lesson ? t("Урок отменён.") : t("Публикация снята.");
+      return [label, item.title, <MutationForm action={label} busy={actions.busy}
+        save={() => actions.mutate(`/${table}/${id}`, undefined, message, 'DELETE')}>
+        <p>{lesson ? t("Урок исчезнет из расписания учеников.") : table === 'materials'
+          ? t("Ученики потеряют доступ к материалу.") : t("Приём работ закроется. Сданные работы и оценки останутся в истории.")}</p>
+      </MutationForm>];
+    }
     case 'lesson-materials': {
       const lesson = data.lessons.find(item => item.id === id);
-      if (!teacher || !lesson) break;
-      return [t("Материалы для подготовки"), lesson.title, <PreparationForm lesson={lesson} materials={data.materials} {...actions} />];
+      if (!teacher || !lesson || lesson.archived) break;
+      return [t("Материалы для подготовки"), lesson.title, <PreparationForm lesson={lesson} materials={liveData.materials.filter(item => !item.archived)} {...actions} />];
     }
     case 'lesson-form': {
       if (!teacher) break;
       const lesson = data.lessons.find((item) => item.id === id);
+      if (id != null && (!lesson || lesson.archived)) break;
       return [lesson ? t("Редактировать урок") : t("Назначить урок"), t("Время начала указывается по Астане."),
-        <LessonForm initialAudience={initialAudience} data={data} lesson={lesson} {...actions} />];
+        <LessonForm initialAudience={initialAudience} data={liveData} lesson={lesson} {...actions} />];
     }
     case 'grade-form': {
       const submission = data.submissions.find((item) => item.id === id);
