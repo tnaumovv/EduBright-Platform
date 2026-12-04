@@ -7,8 +7,8 @@
 .rd-tabs { display:inline-flex; gap:3px; padding:3px; border:1px solid var(--line); border-radius:10px; background:var(--sheet-soft); }
 .rd-tabs button { min-height:33px; padding:5px 12px; border:1px solid transparent; border-radius:7px; background:transparent; color:var(--muted); font-size:12px; font-weight:650; }
 .rd-tabs button[aria-pressed=true] { border-color:var(--line); background:var(--sheet); color:var(--ink); box-shadow:var(--shadow); }
-.rd-filters select,.rd-search { padding:8px 11px; min-height:39px; max-width:100%; border:1px solid var(--line); border-radius:9px; background:var(--sheet); color:var(--ink); font-size:13px; }
-.rd-filters select { cursor:pointer; }
+.rd-search { padding:8px 11px; min-height:39px; max-width:100%; border:1px solid var(--line); border-radius:9px; background:var(--sheet); color:var(--ink); font-size:13px; }
+.rd-filters .choice-trigger { font-size:13px; }
 .rd-shelf { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(208px,100%),1fr)); gap:17px; }
 .rd-book { display:flex; flex-direction:column; min-width:0; overflow:hidden; border:1px solid var(--line); border-radius:15px; background:var(--sheet); color:var(--ink); text-decoration:none; box-shadow:var(--shadow); }
 .rd-book:hover { border-color:var(--strong-line); }
@@ -121,7 +121,7 @@
 }
 @media (max-width:430px) {
   .rd-tools,.rd-filters { width:100%; }
-  .rd-filters select { flex:1; min-width:0; }
+  .rd-filters .choice-trigger { flex:1; min-width:0; }
   .rd-practice-actions,.rd-manage { justify-content:stretch; }
   .rd-practice-actions button,.rd-manage button { flex:1; }
   .rd-field-pair { grid-template-columns:1fr; }
@@ -132,7 +132,6 @@
 .rd-cover-title.is-chinese { align-self:center; padding:4px 0; font-family:"Songti SC","Noto Serif CJK SC","SimSun",serif; font-size:25px; text-align:center; line-height:1.18; letter-spacing:.025em; }
 @media (max-width:760px) { .rd-cover-title.is-chinese { font-size:22px; } }
 html[data-theme="dark"] .rd-art { background:color-mix(in srgb,var(--back) 68%,#182338); }
-.rd-format-hint { color:var(--muted); font-size:12px; font-weight:450; }
 .rd-study-options { grid-template-columns:repeat(3,minmax(0,1fr)); }
 .rd-choice .rd-study-symbol { background:var(--mint-fill); color:var(--mint-text); }
 .rd-choice-block,.rd-choices { display:grid; gap:8px; }
@@ -192,3 +191,9 @@ html[data-theme="dark"] .rd-paper { --print:#eee2c7; --caption:#d7c7a7; --rule:#
 .rd-context small { color:var(--muted); }
 .rd-context blockquote { margin:6px 0 10px; font:20px/1.6 "Songti SC",serif; color:var(--ink); }
 .rd-context a { color:var(--theme-blue); font-size:13px; text-decoration:underline; text-underline-offset:3px; }
+
+.rd-genre-input { position:relative; display:flex; align-items:center; }
+.rd-genre-input input[role=combobox] { padding-inline:13px 38px; border-radius:999px; }
+.rd-genre-input button { position:absolute; inset-inline-end:4px; display:grid; width:32px; height:32px; place-items:center; border:0; border-radius:50%; background:transparent; color:var(--muted); }
+.rd-genre-input button[aria-expanded=true] svg { transform:rotate(180deg); }
+.rd-genre-popup:has(.choice-list:empty) { display:none; }
