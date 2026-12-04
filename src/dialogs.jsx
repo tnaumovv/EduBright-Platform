@@ -300,7 +300,7 @@ function Help({ close }) {
   );
 }
 
-function dialogParts(dialog, data, actions) {
+function dialogParts(dialog, data, actions, liveData) {
   const { kind, id, initialAudience } = dialog;
   const teacher = isTeacher(data);
   switch (kind) {
@@ -357,14 +357,14 @@ function dialogParts(dialog, data, actions) {
       const group = data.groups?.find(g => g.id === id);
       if (id != null && !group) break;
       return [group ? t("Редактировать группу") : t("Создать группу"), t("Настройки и участники группы."),
-        <GroupForm group={group} data={data} {...actions} />];
+        <GroupForm group={group} data={liveData} {...actions} />];
     }
     case 'course-form': {
       if (!teacher) break;
       const course = data.courses?.find(c => c.id === id);
       if (id != null && !course) break;
       return [course ? t("Редактировать курс") : t("Создать курс"), t("Программа курса и состав участников."),
-        <CourseForm course={course} data={data} {...actions} />];
+        <CourseForm course={course} data={liveData} {...actions} />];
     }
     case 'course': {
       const course = data.courses?.find(c => c.id === id);
@@ -376,7 +376,7 @@ function dialogParts(dialog, data, actions) {
       const student = data.students?.find(s => s.studentId === id);
       if (!teacher || !student) break;
       if (kind === 'student-groups') return [t("Группы ученика"), student.studentName,
-        <StudentGroupsForm student={student} data={data} {...actions} />];
+        <StudentGroupsForm student={student} data={liveData} {...actions} />];
       return [student.studentName, t("Профиль ученика"), <StudentDetails student={student} data={data} open={actions.open} />];
     }
     case 'account':
