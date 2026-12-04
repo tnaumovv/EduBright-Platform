@@ -37,6 +37,7 @@ function App() {
   const operation = useRef(null);
   const refreshVersion = useRef(0);
   const toastTimeout = useRef(null);
+  const refreshPending = useRef(false);
 
   function showToast(message) {
     window.clearTimeout(toastTimeout.current);
@@ -61,12 +62,16 @@ function App() {
     } catch (error) {
       setInitialError(error.message);
     } finally {
-      operation.current = null;
+      finishOperation();
     }
   }
 
   async function refreshClassroom(owningOperation = null) {
-    if (operation.current !== owningOperation) return;
+    if (operation.current !== owningOperation) {
+      refreshPending.current = true;
+      return;
+    }
+    refreshPending.current = false;
     const version = ++refreshVersion.current;
     try {
       const classroom = await request('/classroom');
@@ -76,6 +81,11 @@ function App() {
     } catch (error) {
       if (version === refreshVersion.current) setRefreshError(error.message);
     }
+  }
+
+  function finishOperation() {
+    operation.current = null;
+    if (refreshPending.current) void refreshClassroom();
   }
 
   async function mutate(path, body, message, method = 'POST', onUploadProgress) {
@@ -89,7 +99,7 @@ function App() {
       closeDialog();
       showToast(message);
     } finally {
-      operation.current = null;
+      finishOperation();
       setBusy(false);
     }
   }
@@ -124,7 +134,7 @@ function App() {
         showToast(error.message);
       }
     } finally {
-      operation.current = null;
+      finishOperation();
       setSwitching(false);
     }
   }
