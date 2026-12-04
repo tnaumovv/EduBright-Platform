@@ -25,9 +25,10 @@ const (
 )
 
 type app struct {
-	db       *sql.DB
-	api      *http.ServeMux
-	frontend fs.FS
+	groupChanges groupUpdates
+	db           *sql.DB
+	api          *http.ServeMux
+	frontend     fs.FS
 }
 
 type user struct {
@@ -75,6 +76,7 @@ func newApp(dataPath, frontend string) (*app, error) {
 	a.route("POST /api/logout", roleAny, a.logout)
 	a.route("PUT /api/profile", roleAny, a.updateProfile)
 	a.route("GET /api/classroom", roleAny, a.classroom)
+	a.route("GET /api/classroom/group-updates", roleStudent, a.watchGroups)
 	a.route("POST /api/reader/segment", roleAny, a.segments)
 	a.route("GET /api/pronunciation", roleAny, a.pronounce)
 	a.route("POST /api/courses", roleTeacher, a.saveCourse)

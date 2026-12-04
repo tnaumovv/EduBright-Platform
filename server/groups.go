@@ -89,6 +89,7 @@ func (a *app) saveGroup(w http.ResponseWriter, r apiRequest) error {
 	if err = tx.Commit(); err != nil {
 		return err
 	}
+	a.groupChanges.notify(r.user.ID)
 	writeID(w, 200, id)
 	return nil
 }
