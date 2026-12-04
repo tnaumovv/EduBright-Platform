@@ -29,10 +29,13 @@ export function coursesOfStudent(data, studentId) {
 export function studentAssignmentList(data, studentId, groups, courses) {
   const submissions = new Map(data.submissions.filter(work => work.studentId === studentId)
     .map(work => [work.assignmentId, work]));
-  return data.assignments.filter(({id, audience}) => submissions.has(id) || !audience
-    || audience.students?.includes(studentId)
-    || groups.some(group => audience.groups?.includes(group.id))
-    || courses.some(course => audience.courses?.includes(course.id)))
+  return data.assignments.filter(({id, archived, audience}) => {
+    if (submissions.has(id)) return true;
+    if (archived) return false;
+    return !audience || audience.students?.includes(studentId)
+      || groups.some(group => audience.groups?.includes(group.id))
+      || courses.some(course => audience.courses?.includes(course.id));
+  })
     .map(assignment => ({assignment, work: submissions.get(assignment.id)}))
     .sort((a, b) => {
       const when = item => Date.parse(item.work?.gradedAt || item.work?.submittedAt || item.assignment.dueAt);

@@ -191,7 +191,7 @@ function CourseResources({ course, data, open, teacher }) {
     {title: t("Домашние задания"), symbol: 'assignment', items: data.assignments, kind: 'assignment'},
     {title: t("Материалы"), symbol: 'file', items: data.materials, kind: 'material'},
   ].map(section => ({...section, items: section.items.filter(item =>
-    (teacher ? item.audience?.courses : item.courseIds)?.includes(course.id))}))
+    !item.archived && (teacher ? item.audience?.courses : item.courseIds)?.includes(course.id))}))
     .filter(section => section.items.length);
   if (!sections.length) return <p className="muted">{t("Для этого курса пока нет отдельных уроков, заданий и материалов.")}</p>;
   return sections.map(section => <ResourceSection key={section.kind} {...section} open={open} />);
@@ -237,7 +237,7 @@ export function StudentDetails({ student, data, open }) {
   const groups = groupsOfStudent(data, student.studentId);
   const courses = coursesOfStudent(data, student.studentId);
   const recent = studentAssignmentList(data, student.studentId, groups, courses).slice(0, 6);
-  const assignedDirectly = item => item.audience?.students?.includes(student.studentId);
+  const assignedDirectly = item => !item.archived && item.audience?.students?.includes(student.studentId);
   const lessons = data.lessons.filter(item => assignedDirectly(item) && isUpcoming(item))
     .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
   const assignments = data.assignments.filter(assignedDirectly)
