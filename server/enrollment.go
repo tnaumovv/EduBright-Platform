@@ -3,26 +3,52 @@ package main
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"net/http"
+	"strings"
 )
 
+type enrolledGroup struct {
+	ID    int64  `json:"id"`
+	Name  string `json:"name"`
+	Level string `json:"level,omitempty"`
+	Topic string `json:"topic,omitempty"`
+}
+
 type enrollment struct {
-	StudentID   int64  `json:"studentId"`
-	TeacherName string `json:"teacherName"`
-	Email       string `json:"email"`
-	StudentName string `json:"studentName"`
-	Mode        string `json:"mode"`
-	GroupName   string `json:"groupName"`
+	Groups      []enrolledGroup `json:"groups,omitempty"`
+	StudentID   int64           `json:"studentId"`
+	TeacherName string          `json:"teacherName"`
+	Email       string          `json:"email"`
+	StudentName string          `json:"studentName"`
+	Mode        string          `json:"mode"`
+	GroupName   string          `json:"groupName"`
 }
 
 func readEnrollments(ctx context.Context, tx *sql.Tx, user user) ([]enrollment, error) {
-	return queryList(ctx, tx, `SELECT e.student_id,u.name,CASE WHEN EXISTS(SELECT 1 FROM group_members WHERE student_id=e.student_id) THEN 'group' ELSE 'individual' END,
- COALESCE((SELECT group_concat(g.name, ', ' ORDER BY g.name) FROM course_groups g JOIN group_members gm ON gm.group_id=g.id WHERE gm.student_id=e.student_id),''),teacher.name, COALESCE(a.email,'')
+	return queryList(ctx, tx, `SELECT e.student_id,u.name,(SELECT json_group_array(json_object('id',g.id,'name',g.name,'level',g.level,'topic',g.topic) ORDER BY g.name,g.id)
+ FROM course_groups g JOIN group_members gm ON gm.group_id=g.id WHERE gm.student_id=e.student_id AND g.teacher_id=e.teacher_id),teacher.name, COALESCE(a.email,'')
  FROM enrollments e JOIN users u ON u.id=e.student_id
  JOIN users teacher ON teacher.id=e.teacher_id LEFT JOIN accounts a ON a.user_id=e.student_id
  WHERE e.teacher_id=? AND (e.student_id=? OR ?='teacher') ORDER BY u.name,e.student_id`,
 		func(rows *sql.Rows, e *enrollment) error {
-			return rows.Scan(&e.StudentID, &e.StudentName, &e.Mode, &e.GroupName, &e.TeacherName, &e.Email)
+			var groups string
+			if err := rows.Scan(&e.StudentID, &e.StudentName, &groups, &e.TeacherName, &e.Email); err != nil {
+				return err
+			}
+			if err := json.Unmarshal([]byte(groups), &e.Groups); err != nil {
+				return err
+			}
+			e.Mode = "individual"
+			if len(e.Groups) > 0 {
+				e.Mode = "group"
+				names := make([]string, len(e.Groups))
+				for i, group := range e.Groups {
+					names[i] = group.Name
+				}
+				e.GroupName = strings.Join(names, ", ")
+			}
+			return nil
 		},
 		user.TeacherID, user.ID, user.Role)
 }
