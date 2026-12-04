@@ -154,3 +154,28 @@ func TestCannotReturnWorkWhenSubmissionsAreClosed(t *testing.T) {
 	teacher.json("POST", path+"/return", map[string]any{"feedback": "Исправьте тон"}, 409)
 	teacher.json("POST", path+"/grade", map[string]any{"score": 70}, 200)
 }
+
+func TestEditCanKeepOnlyPreviouslyAssignedArchivedRecipients(t *testing.T) {
+	server := testServer(t)
+	teacher := signIn(t, server, roleTeacher)
+	group := readID(t, teacher.json("POST", "/api/groups", map[string]any{"name": "Archive me", "members": []int{}}, 200))
+	course := readID(t, teacher.json("POST", "/api/courses", map[string]any{"name": "Archive me", "groups": []int{}, "students": []int{}}, 201))
+	audience := map[string]any{"groups": []any{group}, "courses": []any{course}}
+	fields := map[string]any{"title": "Original", "module": "HSK", "description": "Practice", "dueAt": "2032-12-01T00:00:00Z", "maxScore": 20, "audience": audience}
+	id := readID(t, teacher.json("POST", "/api/assignments", fields, 201))
+	lessonFields := map[string]any{"title": "Lesson", "description": "Practice", "startsAt": "2032-12-01T00:00:00Z", "platform": "zoom", "url": "https://zoom.us/j/test", "duration": 30, "audience": audience}
+	lesson := readID(t, teacher.json("POST", "/api/lessons", lessonFields, 201))
+	teacher.json("PUT", "/api/materials/1", map[string]any{"title": "File", "audience": audience}, 200)
+	teacher.json("POST", "/api/groups/"+group.String()+"/archive", map[string]any{}, 200)
+	teacher.json("POST", "/api/courses/"+course.String()+"/archive", map[string]any{}, 200)
+	fields["title"] = "Updated"
+	teacher.json("PUT", "/api/assignments/"+id.String(), fields, 200)
+	teacher.json("PUT", "/api/materials/1", map[string]any{"title": "Renamed file", "audience": audience}, 200)
+	teacher.json("PUT", "/api/lessons/"+lesson.String(), lessonFields, 200)
+	teacher.json("POST", "/api/assignments", fields, 400)
+	teacher.json("PUT", "/api/materials/2", map[string]any{"title": "Unrelated file", "audience": audience}, 400)
+	fields["audience"] = map[string]any{"groups": []any{group}, "students": []int{1}}
+	teacher.json("PUT", "/api/assignments/"+id.String(), fields, 200)
+	fields["audience"] = audience
+	teacher.json("PUT", "/api/assignments/"+id.String(), fields, 400)
+}
