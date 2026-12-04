@@ -2,9 +2,10 @@ import { useSyncExternalStore } from 'react';
 import academic from './locales/academic.json' with { type: 'json' };
 import audio from './locales/audio.json' with { type: 'json' };
 import classroom from './locales/classroom.json' with { type: 'json' };
+import upload from './locales/upload.json' with { type: 'json' };
 import server from './locales/server.json' with { type: 'json' };
 
-const catalog = { ...academic, ...classroom, ...audio, ...server };
+const catalog = { ...academic, ...classroom, ...audio, ...upload, ...server };
 const locales = { ru: 'ru-RU', en: 'en-GB', kk: 'kk-KZ' };
 const preferenceKey = 'edubright.language';
 const listeners = new Set();
