@@ -8,6 +8,7 @@ import (
 )
 
 type publicationTarget struct {
+	Archived  bool            `json:"archived,omitempty"`
 	Audience  json.RawMessage `json:"audience,omitempty"`
 	CourseIDs []int64         `json:"courseIds,omitempty"`
 }
@@ -27,7 +28,9 @@ func (p *publicationTarget) scopeToStudent(courses map[int64]bool) error {
 }
 
 type assignment struct {
-	HistoryOnly bool `json:"historyOnly,omitempty"`
+	StrictDeadline bool `json:"strictDeadline"`
+	AllowRecording bool `json:"allowRecording"`
+	HistoryOnly    bool `json:"historyOnly,omitempty"`
 	publicationTarget
 	ID          int64       `json:"id"`
 	Title       string      `json:"title"`
@@ -39,6 +42,7 @@ type assignment struct {
 }
 
 type pastSubmission struct {
+	Late        bool    `json:"late"`
 	ID          int64   `json:"id"`
 	FileName    string  `json:"fileName"`
 	SubmittedAt string  `json:"submittedAt"`
@@ -48,6 +52,7 @@ type pastSubmission struct {
 }
 
 type submission struct {
+	Late         bool             `json:"late"`
 	History      []pastSubmission `json:"history,omitempty"`
 	Returned     bool             `json:"returned"`
 	FeedbackRead bool             `json:"feedbackRead"`
@@ -110,12 +115,12 @@ func (a *app) classroom(w http.ResponseWriter, r apiRequest) error {
 
 	assignments, err := queryList(ctx, tx, `
 		WITH current_assignments AS (`+visibleIDs("assignments", r.user)+`)
- SELECT id, title, module, description, due_at, max_score,CAST(COALESCE(audience,'null') AS BLOB)
+ SELECT id, title, module, description, due_at, max_score,archived,strict_deadline,allow_recording,CAST(COALESCE(audience,'null') AS BLOB)
 		, id NOT IN (SELECT id FROM current_assignments)
  FROM assignments WHERE id IN (SELECT id FROM current_assignments)
  OR id IN (SELECT assignment_id FROM submissions WHERE student_id=? AND ?='student') ORDER BY due_at DESC, id DESC
 	`, func(row *sql.Rows, a *assignment) error {
-		return row.Scan(&a.ID, &a.Title, &a.Module, &a.Description, &a.DueAt, &a.MaxScore, &a.Audience, &a.HistoryOnly)
+		return row.Scan(&a.ID, &a.Title, &a.Module, &a.Description, &a.DueAt, &a.MaxScore, &a.Archived, &a.StrictDeadline, &a.AllowRecording, &a.Audience, &a.HistoryOnly)
 	}, r.user.ID, r.user.ID, r.user.Role)
 	if err != nil {
 		return err
@@ -123,18 +128,18 @@ func (a *app) classroom(w http.ResponseWriter, r apiRequest) error {
 
 	isTeacher := r.user.Role == roleTeacher
 	submissions, err := queryList(ctx, tx, `
-		SELECT s.id, s.assignment_id, s.file_name, s.comment, s.submitted_at,
+		SELECT s.id, s.assignment_id, s.file_name, s.comment, s.submitted_at,s.late,
 			s.score, s.feedback, s.graded_at, u.name, s.student_id, (s.score IS NULL AND s.graded_at IS NOT NULL), EXISTS(SELECT 1 FROM feedback_reads f WHERE f.submission_id=s.id AND f.graded_at=s.graded_at)
 		FROM submissions s JOIN users u ON s.student_id = u.id
 		WHERE `+submissionReadScope(r.user)+` ORDER BY s.submitted_at DESC
 	`, func(row *sql.Rows, s *submission) error {
-		return row.Scan(&s.ID, &s.AssignmentID, &s.FileName, &s.Comment, &s.SubmittedAt,
+		return row.Scan(&s.ID, &s.AssignmentID, &s.FileName, &s.Comment, &s.SubmittedAt, &s.Late,
 			&s.Score, &s.Feedback, &s.GradedAt, &s.StudentName, &s.StudentID, &s.Returned, &s.FeedbackRead)
 	}, r.user.ID)
 	if err != nil {
 		return err
 	}
-	historyRows, err := tx.QueryContext(ctx, `SELECT h.submission_id,h.id,h.file_name,h.submitted_at,h.comment,h.feedback,h.reviewed_at
+	historyRows, err := tx.QueryContext(ctx, `SELECT h.submission_id,h.id,h.file_name,h.submitted_at,h.comment,h.feedback,h.reviewed_at,h.late
  FROM submission_history h JOIN submissions s ON s.id=h.submission_id WHERE `+submissionReadScope(r.user)+` ORDER BY h.id`, r.user.ID)
 	if err != nil {
 		return err
@@ -143,7 +148,7 @@ func (a *app) classroom(w http.ResponseWriter, r apiRequest) error {
 	for historyRows.Next() {
 		var id int64
 		var past pastSubmission
-		if err := historyRows.Scan(&id, &past.ID, &past.FileName, &past.SubmittedAt, &past.Comment, &past.Feedback, &past.ReviewedAt); err != nil {
+		if err := historyRows.Scan(&id, &past.ID, &past.FileName, &past.SubmittedAt, &past.Comment, &past.Feedback, &past.ReviewedAt, &past.Late); err != nil {
 			historyRows.Close()
 			return err
 		}
@@ -169,20 +174,20 @@ func (a *app) classroom(w http.ResponseWriter, r apiRequest) error {
 	}
 
 	materials, err := queryList(ctx, tx, `
-		SELECT id, title, description, file_name, length(file), created_at,CAST(COALESCE(audience,'null') AS BLOB)
+		SELECT id, title, description, file_name, length(file), created_at,archived,CAST(COALESCE(audience,'null') AS BLOB)
 		FROM materials WHERE id IN (`+visibleIDs("materials", r.user)+`) ORDER BY created_at DESC, id DESC
 	`, func(row *sql.Rows, m *material) error {
-		return row.Scan(&m.ID, &m.Title, &m.Description, &m.FileName, &m.Bytes, &m.CreatedAt, &m.Audience)
+		return row.Scan(&m.ID, &m.Title, &m.Description, &m.FileName, &m.Bytes, &m.CreatedAt, &m.Archived, &m.Audience)
 	}, r.user.ID)
 	if err != nil {
 		return err
 	}
 	lessons, err := queryList(ctx, tx, `
-		SELECT l.id, l.title, l.description, l.platform, l.starts_at, l.duration, l.url, CAST(COALESCE(l.audience,'null') AS BLOB), t.assignment_id,
+		SELECT l.id, l.title, l.description, l.platform, l.starts_at, l.duration, l.url,l.archived, CAST(COALESCE(l.audience,'null') AS BLOB), t.assignment_id,
  (SELECT json_group_array(material_id) FROM lesson_materials WHERE lesson_id=l.id) FROM lessons l LEFT JOIN lesson_tasks t ON t.lesson_id=l.id WHERE l.id IN (`+visibleIDs("lessons", r.user)+`) ORDER BY l.starts_at, l.id
 	`, func(row *sql.Rows, l *lesson) error {
 		var raw string
-		if err := row.Scan(&l.ID, &l.Title, &l.Description, &l.Platform, &l.StartsAt, &l.Duration, &l.URL, &l.Audience, &l.AssignmentID, &raw); err != nil {
+		if err := row.Scan(&l.ID, &l.Title, &l.Description, &l.Platform, &l.StartsAt, &l.Duration, &l.URL, &l.Archived, &l.Audience, &l.AssignmentID, &raw); err != nil {
 			return err
 		}
 		return json.Unmarshal([]byte(raw), &l.MaterialIDs)
