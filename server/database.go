@@ -158,6 +158,9 @@ func seedDatabase(db *sql.DB) error {
 	if err := initCourses(tx); err != nil {
 		return err
 	}
+	if err := initPublications(tx); err != nil {
+		return err
+	}
 	if err := initLessonMaterials(tx); err != nil {
 		return err
 	}
