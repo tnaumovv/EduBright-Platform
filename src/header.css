@@ -73,3 +73,14 @@ html[data-theme=dark] .header-tray { box-shadow: 0 16px 40px #02091473; }
   .header-tray { transition: opacity .14s ease, transform .16s var(--dashboard-ease); }
   .header-tray[data-starting-style], .header-tray[data-ending-style] { opacity: 0; transform: translateY(-3px) scale(.985); }
 }
+.header-identity .profile-copy { flex: 1; max-width: none; }
+.header-identity .profile-copy strong, .header-identity .profile-copy small { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .profile-trigger .profile-copy small {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
