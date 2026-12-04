@@ -198,28 +198,17 @@ function App() {
   const role = data?.user.role;
   useEffect(() => {
     if (!userId) return;
-    let updates = null;
-    function syncSubscription() {
-      if (document.visibilityState !== 'visible') {
-        updates?.close();
-        updates = null;
-      } else if (role === 'student' && window.EventSource && !updates) {
-        updates = new EventSource('/api/classroom/group-updates');
-        updates.onmessage = () => { void refreshClassroom(); };
-      } else {
-        void refreshClassroom();
-      }
-    }
+    const updates = window.EventSource ? new EventSource('/api/classroom/updates') : null;
+    if (updates) updates.onmessage = () => { void refreshClassroom(); };
     function onFocus() {
       if (document.visibilityState === 'visible') void refreshClassroom();
     }
-    if (role === 'student' && window.EventSource) syncSubscription();
-    document.addEventListener('visibilitychange', syncSubscription);
+    document.addEventListener('visibilitychange', onFocus);
     window.addEventListener('focus', onFocus);
     const timer = window.setInterval(onFocus, 30000);
     return () => {
       updates?.close();
-      document.removeEventListener('visibilitychange', syncSubscription);
+      document.removeEventListener('visibilitychange', onFocus);
       window.removeEventListener('focus', onFocus);
       window.clearInterval(timer);
     };
