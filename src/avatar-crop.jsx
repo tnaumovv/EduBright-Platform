@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 import { useEffect, useRef, useState } from 'react';
 
 function clamp(value, low, high) {
@@ -32,7 +33,7 @@ export function AvatarCrop({ file, onApply, onCancel }) {
       decoded = image;
       setView({ cx: image.width / 2, cy: image.height / 2, zoom: 1 });
       setBitmap(image);
-    }).catch(() => { if (active) setError('Не удалось открыть фото. Выберите другой файл.'); });
+    }).catch(() => { if (active) setError(t("Не удалось открыть фото. Выберите другой файл.")); });
     return () => { active = false; decoded?.close(); };
   }, [file]);
   useEffect(() => {
@@ -57,14 +58,14 @@ export function AvatarCrop({ file, onApply, onCancel }) {
       const photo = output.toDataURL('image/jpeg', quality);
       if (photo.length < 30000) { onApply(photo); return; }
     }
-    setError('Не удалось подготовить фото. Попробуйте другое изображение.');
+    setError(t("Не удалось подготовить фото. Попробуйте другое изображение."));
   }
 
-  return <section className="avatar-crop" aria-label="Обрезка фото">
-    <h3>Обрезка фото</h3>
+  return <section className="avatar-crop" aria-label={t("Обрезка фото")}>
+    <h3>{t("Обрезка фото")}</h3>
     {bitmap ? <>
-      <p id="crop-help">Перемещайте фото пальцем, мышью или стрелками на клавиатуре.</p>
-      <canvas ref={canvas} tabIndex={0} width={384} height={384} aria-label="Круглая область аватарки" aria-describedby="crop-help"
+      <p id="crop-help">{t("Перемещайте фото пальцем, мышью или стрелками на клавиатуре.")}</p>
+      <canvas ref={canvas} tabIndex={0} width={384} height={384} aria-label={t("Круглая область аватарки")} aria-describedby="crop-help"
         onPointerDown={e => {
           if (!e.isPrimary || e.button !== 0) return;
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -81,18 +82,18 @@ export function AvatarCrop({ file, onApply, onCancel }) {
           const delta = { ArrowLeft: [0.04, 0], ArrowRight: [-0.04, 0], ArrowUp: [0, 0.04], ArrowDown: [0, -0.04] }[e.key];
           if (delta) { e.preventDefault(); move(...delta); }
         }} />
-      <label className="crop-zoom">Масштаб <output>{Math.round(view.zoom * 100)}%</output>
+      <label className="crop-zoom">{t("Масштаб")} <output>{Math.round(view.zoom * 100)}%</output>
         <input type="range" min="1" max="4" step="0.05" value={view.zoom}
           onChange={e => {
             const { x, y, side } = cropRect(bitmap, view);
             setView({ zoom: Number(e.target.value), cx: x + side / 2, cy: y + side / 2 });
           }} />
       </label>
-    </> : !error && <p role="status">Открываем фото…</p>}
+    </> : !error && <p role="status">{t("Открываем фото…")}</p>}
     {error && <p className="form-error" role="alert">{error}</p>}
     <div className="profile-photo-actions">
-      <button type="button" className="button primary" disabled={!bitmap} onClick={apply}>Применить</button>
-      <button type="button" className="button secondary" onClick={onCancel}>Отмена</button>
+      <button type="button" className="button primary" disabled={!bitmap} onClick={apply}>{t("Применить")}</button>
+      <button type="button" className="button secondary" onClick={onCancel}>{t("Отмена")}</button>
     </div>
   </section>;
 }
