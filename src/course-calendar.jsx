@@ -1,11 +1,12 @@
+import { dateFormatter, t } from './i18n.js';
 import { useMemo, useState } from 'react';
 import { dateTimeInput, time } from './classroom.js';
 import { Icon } from './icons.jsx';
 import { SectionHeader } from './overview.jsx';
 
 const weekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
-const monthFormat = new Intl.DateTimeFormat('ru-RU', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-const fullDate = new Intl.DateTimeFormat('ru-RU', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+const monthFormat = dateFormatter({ month: 'long', year: 'numeric', timeZone: 'UTC' });
+const fullDate = dateFormatter({ weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 const isoDay = (date) => date.toISOString().slice(0, 10);
 const capitalize = (value) => value.charAt(0).toUpperCase() + value.slice(1);
 
@@ -42,18 +43,18 @@ export function CourseCalendar({ data, open }) {
 
   return (
     <div className="grid-two course-calendar">
-      <section className="panel" aria-label="Календарь занятий и сроков сдачи">
+      <section className="panel" aria-label={t("Календарь занятий и сроков сдачи")}>
         <div className="section-head"><div className="section-title">
           <span className="section-icon"><Icon name="calendar" size={17} /></span>
           <h2 className="panel-title" aria-live="polite">{capitalize(monthFormat.format(date).replace(/\s*г\.$/, ''))}</h2>
         </div>
           <div className="calendar-controls">
-            <button type="button" className="icon-button" onClick={() => changeMonth(-1)} aria-label="Предыдущий месяц"><Icon name="chevron-left" size={16} /></button>
-            <button type="button" className="icon-button" onClick={() => changeMonth(1)} aria-label="Следующий месяц"><Icon name="chevron" size={16} /></button>
+            <button type="button" className="icon-button" onClick={() => changeMonth(-1)} aria-label={t("Предыдущий месяц")}><Icon name="chevron-left" size={16} /></button>
+            <button type="button" className="icon-button" onClick={() => changeMonth(1)} aria-label={t("Следующий месяц")}><Icon name="chevron" size={16} /></button>
           </div>
         </div>
         <div key={year + "-" + month} className="calendar-grid">
-          {weekdays.map((label) => <span className="day-label" key={label}>{label}</span>)}
+          {weekdays.map((label) => <span className="day-label" key={label}>{t(label)}</span>)}
           {Array.from({length: weeks * 7}, (_, index) => {
             const cell = new Date(Date.UTC(year, month, index - offset + 1));
             const key = isoDay(cell);
@@ -62,7 +63,7 @@ export function CourseCalendar({ data, open }) {
             return <button type="button" key={key}
               className={`day-cell${cell.getUTCMonth() !== month ? ' inactive' : ''}${key === today ? ' today' : ''}${key === selected ? ' selected' : ''}`}
               aria-pressed={selected === key} aria-current={key === today ? 'date' : undefined}
-              aria-label={`${fullDate.format(cell)}${events.length ? ', событий: ' + events.length : ''}`}
+              aria-label={`${fullDate.format(cell)}${events.length ? t(", событий: ") + events.length : ''}`}
               onClick={() => setSelected(key)}>
               <span className="day-number">{cell.getUTCDate()}</span><span className="event-dots" aria-hidden="true">
                 {types.has('lesson') && <i className="event-dot" />}{types.has('assignment') && <i className="event-dot tone-rose" />}
@@ -71,7 +72,7 @@ export function CourseCalendar({ data, open }) {
           })}
         </div>
         <div className="calendar-legend">
-          <span><i className="event-dot" />Занятие</span><span><i className="event-dot tone-rose" />Срок сдачи</span>
+          <span><i className="event-dot" />{t("Занятие")}</span><span><i className="event-dot tone-rose" />{t("Срок сдачи")}</span>
         </div>
       </section>
       <section key={selected} className="panel calendar-events" aria-live="polite">
@@ -81,9 +82,9 @@ export function CourseCalendar({ data, open }) {
           <span className={`item-icon tone-${item.kind === 'lesson' ? 'blue' : 'rose'}`}>
             <Icon name={item.kind === 'lesson' ? 'video' : 'assignment'} size={18} /></span>
           <span className="row-main"><strong className="row-title">{item.title}</strong>
-            <small className="row-meta">{time(item.at)} · {item.kind === 'lesson' ? 'Онлайн-урок' : 'Срок сдачи'}</small></span>
+            <small className="row-meta">{time(item.at)} · {item.kind === 'lesson' ? t("Онлайн-урок") : t("Срок сдачи")}</small></span>
           <Icon name="chevron" size={15} />
-        </button>) : <p className="widget-empty">На этот день занятий и сроков сдачи нет.</p>}
+        </button>) : <p className="widget-empty">{t("На этот день занятий и сроков сдачи нет.")}</p>}
       </section>
     </div>
   );
