@@ -1,3 +1,4 @@
+import { locale, t } from './i18n.js';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Autocomplete } from '@base-ui/react/autocomplete';
 import { isTeacher, request } from './classroom';
@@ -5,19 +6,19 @@ import { Icon } from './icons';
 
 function searchEntries(data, books) {
   const categories = [
-    [data.assignments, 'assignment', 'Домашнее задание', 'assignment'],
-    [books, 'book', 'Книга', 'book'],
-    [data.materials, 'material', 'Материал курса', 'file'],
-    [data.lessons, 'lesson', 'Онлайн-урок', 'video'],
-    [data.courses, 'course', 'Курс', 'library'],
+    [data.assignments, 'assignment', t("Домашнее задание"), 'assignment'],
+    [books, 'book', t("Книга"), 'book'],
+    [data.materials, 'material', t("Материал курса"), 'file'],
+    [data.lessons, 'lesson', t("Онлайн-урок"), 'video'],
+    [data.courses, 'course', t("Курс"), 'library'],
   ];
-  if (isTeacher(data)) categories.push([data.groups, 'group-form', 'Группа', 'users'], [data.students, 'student', 'Ученик', 'user']);
+  if (isTeacher(data)) categories.push([data.groups, 'group-form', t("Группа"), 'users'], [data.students, 'student', t("Ученик"), 'user']);
   return categories.flatMap(([items, kind, label, icon]) => (items || []).map(item => {
     const title = item.title || item.name || item.studentName;
     return {
       id: item.id ?? item.studentId, kind, icon, title, label: item.level ? label + ' · ' + item.level : label,
       keywords: [title, item.module, item.description, item.fileName, item.topic, item.level, item.email]
-        .filter(Boolean).join(' ').toLocaleLowerCase('ru-RU'),
+        .filter(Boolean).join(' ').toLocaleLowerCase(locale()),
     };
   }));
 }
@@ -28,7 +29,7 @@ export function HeaderSearch({data, openDialog, expanded, onOpenChange, trigger}
   const input = useRef(null);
   const anchor = useRef(null);
   const pendingFocus = useRef(false);
-  const queryText = query.trim().toLocaleLowerCase('ru-RU');
+  const queryText = query.trim().toLocaleLowerCase(locale());
 
   useLayoutEffect(() => {
     if (expanded) input.current?.focus();
@@ -51,7 +52,8 @@ export function HeaderSearch({data, openDialog, expanded, onOpenChange, trigger}
     return () => { active = false; };
   }, [expanded]);
 
-  const entries = useMemo(() => searchEntries(data, catalog.books), [data, catalog.books]);
+  const language = locale();
+  const entries = useMemo(() => searchEntries(data, catalog.books), [data, catalog.books, language]);
   const results = useMemo(() => queryText ? entries.filter(item => item.keywords.includes(queryText)) : [], [entries, queryText]);
   function close(restoreFocus = false) {
     pendingFocus.current = restoreFocus;
@@ -64,9 +66,9 @@ export function HeaderSearch({data, openDialog, expanded, onOpenChange, trigger}
   }
 
   return <div className="header-search" ref={anchor} data-expanded={expanded || undefined}>
-    <button className="search-trigger" hidden={expanded} type="button" ref={trigger} aria-label="Поиск по кабинету"
+    <button className="search-trigger" hidden={expanded} type="button" ref={trigger} aria-label={t("Поиск по кабинету")}
       aria-keyshortcuts="/" onClick={() => onOpenChange(true)}>
-      <Icon name="search" size={18}/><span>Поиск по кабинету</span><kbd aria-hidden="true">/</kbd>
+      <Icon name="search" size={18}/><span>{t("Поиск по кабинету")}</span><kbd aria-hidden="true">/</kbd>
     </button>
     {expanded && <Autocomplete.Root value={query} onValueChange={setQuery} filteredItems={results}
       open={Boolean(queryText)} autoHighlight modal={false} itemToStringValue={item => item.title}
@@ -79,12 +81,12 @@ export function HeaderSearch({data, openDialog, expanded, onOpenChange, trigger}
         if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(true); }
       }}>
         <Icon name="search" size={18}/>
-        <Autocomplete.Input aria-label="Поиск по кабинету" placeholder="Поиск по кабинету" ref={input} />
-        <button type="button" className="search-close" onClick={() => close(true)} aria-label="Закрыть поиск"><Icon name="close" size={17}/></button>
+        <Autocomplete.Input aria-label={t("Поиск по кабинету")} placeholder={t("Поиск по кабинету")} ref={input} />
+        <button type="button" className="search-close" onClick={() => close(true)} aria-label={t("Закрыть поиск")}><Icon name="close" size={17}/></button>
       </div>
       <Autocomplete.Portal>
         <Autocomplete.Positioner anchor={anchor} align="start" sideOffset={8} collisionPadding={8} className="header-popup-layer">
-          <Autocomplete.Popup className="header-tray search-tray" aria-label="Результаты поиска">
+          <Autocomplete.Popup className="header-tray search-tray" aria-label={t("Результаты поиска")}>
             <div className="header-inset">
               <Autocomplete.List>
                 {item => <Autocomplete.Item key={item.kind + ':' + item.id} value={item} onClick={() => select(item)} className="header-result"
@@ -94,8 +96,8 @@ export function HeaderSearch({data, openDialog, expanded, onOpenChange, trigger}
                   <Icon name={item.kind === 'material' ? 'download' : 'chevron'} size={15}/>
                 </Autocomplete.Item>}
               </Autocomplete.List>
-              {!results.length && <p className="header-empty" role="status">{catalog.state === 'loading' ? 'Ищем в библиотеке…' : 'Ничего не найдено.'}</p>}
-              {catalog.state === 'error' && <p className="header-empty" role="status">Не удалось обновить список книг.</p>}
+              {!results.length && <p className="header-empty" role="status">{catalog.state === 'loading' ? t("Ищем в библиотеке…") : t("Ничего не найдено.")}</p>}
+              {catalog.state === 'error' && <p className="header-empty" role="status">{t("Не удалось обновить список книг.")}</p>}
             </div>
           </Autocomplete.Popup>
         </Autocomplete.Positioner>
